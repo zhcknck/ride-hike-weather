@@ -82,6 +82,8 @@ button{font-family:inherit}
 .wf .c .rt{display:flex;flex-direction:column;align-items:center;gap:1px}.wf .c .rt i{font-style:normal;font-size:11px;line-height:1.2;font-weight:700}.wf .c .rt i.ch{color:var(--y)}.wf .c .rt i.st{color:var(--g)}.wf .c small.cz{color:var(--ink);font-weight:600}
 /* 分數和小線靠在一起置中；還沒有小線時分數自己置中，才會和下面的評語對齊 */
 .wf .c>b{justify-self:end}.wf .c .rt{justify-self:start}.wf .c .rt:empty{display:none}.wf .c>b:last-child,.wf .c>b:has(+.rt:empty){grid-column:1/-1;justify-self:center}
+/* 短句只在標點斷行，免得「可能下／雨」拆成兩行；長說明照一般中文換行，只避免最後一行剩一個字 */
+.wf .vd span,.wf .c small,.wf .hy,.hint,.lg{word-break:keep-all;overflow-wrap:anywhere}body{text-wrap:pretty}
 .wf .sm2{font-size:13px;color:var(--mute);margin:6px 0 0}
 .wf .vd{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:17px;font-weight:800;line-height:1.35}.wf .vd b{color:var(--mute);font-size:14px;font-weight:700;padding-top:2px}
 .wf .vd+.g{margin-top:8px}.wf .c small .cz{font-weight:600}.wf .c b.na{font-size:14px;color:var(--mute)}
