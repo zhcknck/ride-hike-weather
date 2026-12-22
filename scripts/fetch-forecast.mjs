@@ -26,7 +26,9 @@ if (start) { const t = taipei(start); out.time = `${t.mo}/${t.d} (${"日一二�
 
 // 特報抓失敗要清空：留著昨天的會誤扣分。強風和低溫分開抓，低溫失敗不能連累強風（只有強風影響分數）
 if (start) out.warn = "";
-const wind = await attempt("特報", fetchWarn), cold = await attempt("低溫特報", fetchCold);
+const wind = await attempt("特報", fetchWarn);
+// 低溫只是顯示，抓不到留紀錄就好，不讓 workflow 變紅蓋過真的故障
+const cold = await fetchCold().catch(e => { console.log(`低溫特報：${e.message}`); return null; });
 if (wind || cold) out.warn = [...new Set([...(cold || []), ...(wind || [])])].join("、");
 
 const om = await attempt("Open-Meteo", fetchOm); if (om) out.om = om;

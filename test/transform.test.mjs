@@ -1,8 +1,8 @@
 // 把 data/forecast.json 的表反組成官方規格的 API JSON，再轉回來，要和原表一字不差。
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
-import {rain, wind, visibility, stations, nextWord, mm} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {rain, wind, visibility, stations, nextWord, mm, keepRecent} from "../scripts/lib/observe.mjs";
+import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -59,4 +59,21 @@ test("特報", () => {
   assert.throws(() => warnNames({location: []}, null));
   const now = Date.parse("2026-12-22T07:00:00+08:00"), c = e => ({record: [{info: [{headline: "低溫特報", event: "低溫", expires: e}]}]});
   assert.deepEqual([coldNames(c("2026-12-23T00:00:00+08:00"), now), coldNames(c("2026-12-22T01:00:00+08:00"), now), coldNames({record: []}, now)], [["低溫特報"], [], []]);
+});
+test("接下來 60 分鐘看哪幾格", () => {
+  const k = t => nextKeys(Date.parse(`2026-12-22T${t}:00+08:00`)).map(x => x.slice(5));
+  assert.deepEqual([k("09:23"), k("09:55"), k("09:05"), k("23:23")], [["12-22T10:00", "12-22T11:00"], ["12-22T11:00"], ["12-22T10:00"], ["12-23T00:00", "12-23T01:00"]]);
+});
+test("舊的風和能見度只留 2 小時", () => {
+  const p = {obs: "2026-12-22T09:10:00+08:00", vis: {at: "09:10", "鞍部": ["<1", "陰有霧"]}}, t = x => Date.parse(`2026-12-22T${x}:00+08:00`);
+  assert.equal(keepRecent(p, "vis", t("10:23")), p.vis); assert.equal(keepRecent(p, "vis", t("11:23")), undefined); assert.equal(keepRecent(p, "wd", t("10:23")), undefined); assert.equal(keepRecent(null, "wd", t("10:23")), undefined);
+});
+test("國家公園檔案下載：單筆物件也要能讀，錯誤訊息不含授權碼", async () => {
+  const real = globalThis.fetch, old = process.env.CWA_KEY; process.env.CWA_KEY = "SECRET-X";
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({cwaopendata: {Dataset: {Locations: {Location: {LocationName: "陽明山國家公園遊客中心", WeatherElement: {ElementName: "溫度", Time: {DataTime: "2026-12-22T06:00:00+08:00", ElementValue: {Temperature: "11"}}}}}}}}));
+    const l = findLocation(await cwaFile("F-B0053-041"), /陽明山.*遊客中心/); assert.equal(l.WeatherElement[0].Time[0].ElementValue[0].Temperature, "11");
+    globalThis.fetch = async () => new Response("no", {status: 404});
+    await assert.rejects(cwaFile("F-B0053-041"), e => /404/.test(e.message) && !/SECRET/.test(e.message));
+  } finally { globalThis.fetch = real; process.env.CWA_KEY = old ?? ""; }
 });

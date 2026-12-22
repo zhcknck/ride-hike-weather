@@ -13,7 +13,7 @@ export function warnNames(rec, where){
 // 低溫特報是另一個資料集（CAP 格式），不在上面那份裡。只認還沒過期的
 export function coldNames(rec, now){
   const hits = []; (function walk(o){ if (!o || typeof o !== "object") return;
-    if (o.expires && /低溫/.test(`${o.headline || ""}${o.event || ""}`) && parseTime(o.expires) > now) hits.push(o); Object.values(o).forEach(walk); })(rec);
+    if (o.expires && !/解除/.test(`${o.headline || ""}${o.event || ""}`) && /低溫/.test(`${o.headline || ""}${o.event || ""}`) && parseTime(o.expires) > now) hits.push(o); Object.values(o).forEach(walk); })(rec);
   return hits.length ? ["低溫特報"] : [];
 }
 export const fetchWarn = async () => warnNames(await cwa("W-C0033-001"), WHERE);

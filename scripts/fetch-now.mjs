@@ -1,7 +1,7 @@
 // 每小時：雨量站、測站風、能見度、下一格雨量，並記進對帳的實測。
 import {readData, writeData, cwa, report, taipei, pad} from "./lib/util.mjs";
 import {RAIN, WIND, VIS} from "./lib/places.mjs";
-import {stations, rain, wind, visibility, nextWord} from "./lib/observe.mjs";
+import {stations, rain, wind, visibility, nextWord, keepRecent} from "./lib/observe.mjs";
 import {fetchNextRain} from "./lib/openmeteo.mjs";
 import {boot, loadAll} from "./lib/engine.mjs";
 import {prune} from "./lib/verify.mjs";
@@ -23,16 +23,17 @@ if (next) { const {PLACES} = boot(loadAll()); radar.at = taipei(now).hm; radar.n
 
 // radar 這個欄位名沿用舊頁面（app.js 不用改），內容是模式推估，不是雷達
 const N = {obs: `${t.iso}T${t.hm}:00+08:00`, day: t.h >= 6 && t.h < 18, st: R.st, cam: {}, radar};
-// 這次抓不到就留今天稍早的（頁面會照時間判斷過不過期）
-const prev = readData("now"); if (prev && String(prev.obs).slice(0, 10) === t.iso) { if (!W.at && prev.wd) N.wd = prev.wd; if (!V.at && prev.vis) N.vis = prev.vis; }
+// 整組抓不到才留上一版，而且只留 2 小時內的：頁面看的是雨量站時間，舊的霧和風一直抄下去會誤扣分
+const prev = readData("now"); if (!W.at) N.wd = keepRecent(prev, "wd", now); if (!V.at) N.vis = keepRecent(prev, "vis", now);
 if (W.at) N.wd = {at: taipei(W.at).hm, ...W.out}; if (V.at) N.vis = {at: taipei(V.at).hm, ...V.out};
 writeData("now", N);
 
 // 對帳實測只記 08–18 時（頁面只看這幾個小時）；同一小時重跑就覆蓋
 if (t.h >= 8 && t.h <= 18) { const F = readData("verify") || {p: {}, o: {}, w: {}};
   const k0 = `${t.iso} ${pad(t.h)}`, had = F.o[k0];
-  // 陣風查不到時記平均風，沿用舊頁面的記法
-  F.o[k0] = {st: Object.fromEntries(Object.entries(R.st).filter(([, r]) => r.h1 != null).map(([k, r]) => [k, r.h1])), wd: W.at ? Object.fromEntries(Object.entries(W.out).map(([k, [w, g]]) => [k, g ?? w])) : had ? had.wd : {}};
+  // 陣風查不到時記平均風，沿用舊頁面的記法。同一小時重跑時逐站合併，只抓到一半也不會蓋掉已記的
+  F.o[k0] = {st: {...(had && had.st), ...Object.fromEntries(Object.entries(R.st).filter(([, r]) => r.h1 != null).map(([k, r]) => [k, r.h1]))},
+    wd: {...(had && had.wd), ...Object.fromEntries(Object.entries(W.out).map(([k, [w, g]]) => [k, g ?? w]))}};
   writeData("verify", prune(F, taipei(now).iso)); }
 console.log(`實況 ${N.obs}：雨量 ${Object.keys(R.st).length}/20、風 ${Object.keys(W.out).length}/10、能見度 ${Object.keys(V.out).length}/3，問題 ${problems.length} 件`);
 report(problems);

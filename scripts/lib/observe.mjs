@@ -36,3 +36,8 @@ export function visibility(map, table, now){
 }
 // 下一格（1 小時）雨量 -> 會下／可能下／不會下。門檻＝頁面三小時格的 2 mm、0.3 mm 除以 3
 export const nextWord = v => v == null ? null : v >= 0.7 ? "會下" : v >= 0.1 ? "可能下" : "不會下";
+// 上一版 now.json 的 wd／vis，2 小時內才沿用，否則 undefined（寫檔時就不會有這個欄位）
+export function keepRecent(prev, k, now){
+  const at = prev && prev[k] && prev[k].at && parseTime(`${String(prev.obs).slice(0, 10)}T${prev[k].at}`);
+  return at && now - at >= 0 && now - at <= 2 * 3600e3 ? prev[k] : undefined;
+}

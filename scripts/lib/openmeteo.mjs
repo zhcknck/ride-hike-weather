@@ -24,10 +24,13 @@ export async function fetchMm(){
     if (!Array.isArray(a) || a.filter(v => v != null).length < 24) throw new Error(`Open-Meteo：${m} 沒有雨量`); g[k][s] = a.map(r1); } });
   return {start: j[0].hourly.time[0], time: stamp(), g};
 }
-// 最能代表「接下來 1 小時」的那格雨量 mm：一格是整點到整點，前半小時看目前這格，後半小時看再下一格
+// 每格是「前 1 小時」的雨量：11:00 那格＝10–11 時。接下來 60 分鐘會跨兩格，重疊不到 10 分鐘的不算
+export function nextKeys(ms){
+  const H = 3600e3, end = (Math.floor(ms / H) + 1) * H;
+  return [end, end + H].filter(e => Math.min(e, ms + H) - Math.max(e - H, ms) >= 10 * 60e3).map(e => { const t = taipei(e); return `${t.iso}T${t.hm}`; });
+}
 export async function fetchNextRain(ms){
-  const j = list(await getJson(`${API}${base}&hourly=precipitation&forecast_days=2`));
-  const n = taipei((Math.round(ms / 3600e3 + 1e-9) + 1) * 3600e3), key = `${n.iso}T${n.hm}`, i = j[0].hourly.time.indexOf(key);
-  if (i < 0) throw new Error("Open-Meteo：找不到下一格");
-  return {mm: Object.fromEntries(KEYS.map((k, q) => [k, j[q].hourly.precipitation[i]]))};
+  const j = list(await getJson(`${API}${base}&hourly=precipitation&forecast_days=2`)), at = nextKeys(ms).map(k => j[0].hourly.time.indexOf(k)).filter(i => i >= 0);
+  if (!at.length) throw new Error("Open-Meteo：找不到下一格");
+  return {mm: Object.fromEntries(KEYS.map((k, q) => { const v = at.map(i => j[q].hourly.precipitation[i]).filter(x => x != null); return [k, v.length ? Math.max(...v) : null]; }))};
 }
