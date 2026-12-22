@@ -876,7 +876,7 @@ function render(){
   const sd = ASOF ? daysBetween(ASOF.iso, tp(nowMs()).iso) : 99, sb = document.getElementById("stale");
   sb.hidden = sd < 2; if (sd >= 2) sb.textContent = ASOF ? `預報已經 ${sd} 天沒更新（停在 ${md(ASOF.iso)}），分數只能參考。請到 GitHub Actions 看「抓預報」有沒有失敗。` : "預報資料讀不到，分數只能參考。請到 GitHub Actions 看「抓預報」有沒有失敗。";
   // 每一段不拆行，免得「更新」兩個字單獨掉到下一行
-  mt.innerHTML = !ds.length ? esc(`預報已過期（氣象署 ${t}）。`) : [`氣象署 ${t} 預報`, DATA.om && DATA.om.time ? `雨量陣風 ${DATA.om.time}` : "", "每天 6:47 更新", age > 30 ? `已經 ${Math.floor(age / 24) || 1} 天沒更新` : ""].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
+  mt.innerHTML = !ds.length ? esc(`預報已過期（氣象署 ${t}）。`) : [`氣象署 ${t} 預報`, DATA.om && DATA.om.time ? `雨量陣風 ${DATA.om.time}` : "", age <= 30 ? "每天 6:47 更新" : ASOF ? `已經 ${sd} 天沒更新` : ""].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
   const chip = (p, t) => `<button data-id="${p.id}" aria-pressed="${p.id === P.id}">${esc(t || p.name)}</button>`, oth = PLACES[mode].filter(p => p.other);
   // 山多了按區域分組：陽明山區／市區近郊／文山，按鈕只寫山名
   const gs = [...new Set(MAIN().map(p => p.grp).filter(Boolean))];
@@ -939,7 +939,7 @@ function renderNow(){
   const old = !(mins <= 90);
   tm.className = "tm" + (old ? " old" : "");
   // 超過 3 小時，左邊那行已經寫「幾小時前的，先別參考」，右邊只放時間（不是今天就加日期）
-  const ago = mins >= 120 ? Math.floor(mins / 60) + " 小時" : mins + " 分鐘", notToday = ob.toLocaleDateString("sv", {timeZone: "Asia/Taipei"}) !== tp(nowMs()).iso;
+  const ago = mins >= 2880 ? daysBetween(NOW.obs.slice(0, 10), tp(nowMs()).iso) + " 天" : mins >= 120 ? Math.floor(mins / 60) + " 小時" : mins + " 分鐘", notToday = ob.toLocaleDateString("sv", {timeZone: "Asia/Taipei"}) !== tp(nowMs()).iso;
   tm.textContent = (notToday ? `${mo}/${dd} ` : "") + `${pad(hh)}:${pad(mi)}` + (old && mins <= 180 ? `・可能過期（${ago}前）` : "");
   const Ls = MAIN().map(P => [P, nowLine(P)]);
   document.getElementById("nowFull").textContent = `${mo}/${dd} ${pad(hh)}:${pad(mi)} 更新・雨量、風、能見度是測站實測；「路面」由雨量站過去 1、3 小時雨量推估，「等下」由 Open-Meteo 下一格雨量推估，都不是親眼看到的。`;
@@ -947,7 +947,7 @@ function renderNow(){
   const all = n === 2 ? "兩條" : n > 10 ? `${n} 座` : CN[n] + (mode === "bike" ? "條" : "座");
   const bad = Ls.filter(([, x]) => x.bad === "r3" || x.bad === "r1"), G = (c, t) => `<span class="seg2"><b class="${c}">${t}</b></span>`, S = t => `<span class="seg2">${t}</span>`;
   const short = P => mode === "bike" ? "往" + P.name.split("→").pop() : P.cn || P.name.split("・").pop();
-  if (mins > 180) sm.innerHTML = G("rn", `${ago}前的資料，先別參考`);
+  if (mins > 180) sm.innerHTML = G("rn", `${ago}前的資料，`) + G("rn", "先別參考");
   else if (!bad.length) {
     const nxAll = Ls.every(([, x]) => x.nx === "不會下"), unk = Ls.filter(([, x]) => x.rain.c === "rn");
     const camDry = Ls.every(([, x]) => x.road === "乾"), dry = Ls.every(([, x]) => x.road === "乾" || x.road === "大致乾");
