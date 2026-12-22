@@ -1,7 +1,7 @@
 // 把 data/forecast.json 的表反組成官方規格的 API JSON，再轉回來，要和原表一字不差。
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
-import {rain, wind, visibility, stations, nextWord, mm, keepRecent} from "../scripts/lib/observe.mjs";
+import {rain, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
 import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
@@ -92,4 +92,9 @@ test("低溫特報只看臺北市", () => {
   assert.deepEqual(coldNames(c([{areaDesc: "苗栗縣"}, {areaDesc: "臺北市"}]), now, T), ["低溫特報"]);
   assert.deepEqual(coldNames(c([{areaDesc: "苗栗縣"}, {areaDesc: "新北市"}]), now, T), []);
   assert.deepEqual(coldNames(c(undefined), now, T), ["低溫特報"]);
+});
+test("缺風要說得出原因", () => {
+  const now = Date.parse("2026-12-22T11:00:00+08:00"), st = (t, v) => ({ObsTime: {DateTime: `2026-12-22T${t}:00+08:00`}, WeatherElement: {WindSpeed: v}});
+  const map = new Map([["A", st("10:50", "2.0")], ["B", st("07:00", "2.0")], ["C", st("10:50", "-99")]]), T = {"甲": "A", "乙": "B", "丙": "C", "丁": "D"}, w = wind(map, T, now);
+  assert.deepEqual(Object.keys(w.out), ["甲"]); assert.deepEqual(windGaps(map, T, w.out, now), ["乙（資料太舊）", "丙（沒有風速）", "丁（這次沒有這站的資料）"]);
 });

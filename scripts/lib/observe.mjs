@@ -26,6 +26,9 @@ export function wind(map, table, now){
     if (w == null) continue; out[name] = [bft(w), g == null ? null : bft(g)]; at = Math.max(at, obsTime(s)); }
   return {out, at};
 }
+// 缺風的測站各是什麼原因：分得出「站號寫錯」和「測站自己斷線」
+export const windGaps = (map, table, out, now) => Object.entries(table).filter(([name]) => !out[name])
+  .map(([name, id]) => { const s = map.get(id); return `${name}（${!s ? "這次沒有這站的資料" : !fresh(s, now) ? "資料太舊" : "沒有風速"}）`; });
 export function visibility(map, table, now){
   const out = {}; let at = 0;
   for (const [name, id] of Object.entries(table)) { const s = map.get(id); if (!fresh(s, now)) continue;

@@ -1,7 +1,7 @@
 // 每小時：雨量站、測站風、能見度、下一格雨量，並記進對帳的實測。
 import {readData, writeData, cwa, report, taipei, pad} from "./lib/util.mjs";
 import {RAIN, WIND, VIS} from "./lib/places.mjs";
-import {stations, rain, wind, visibility, nextWord, keepRecent} from "./lib/observe.mjs";
+import {stations, rain, wind, visibility, nextWord, keepRecent, windGaps} from "./lib/observe.mjs";
 import {fetchNextRain} from "./lib/openmeteo.mjs";
 import {boot, loadAll} from "./lib/engine.mjs";
 import {prune} from "./lib/verify.mjs";
@@ -36,4 +36,5 @@ if (t.h >= 8 && t.h <= 18) { const F = readData("verify") || {p: {}, o: {}, w: {
     wd: {...(had && had.wd), ...Object.fromEntries(Object.entries(W.out).map(([k, [w, g]]) => [k, g ?? w]))}};
   writeData("verify", prune(F, taipei(now).iso)); }
 console.log(`實況 ${N.obs}：雨量 ${Object.keys(R.st).length}/20、風 ${Object.keys(W.out).length}/10、能見度 ${Object.keys(V.out).length}/3，問題 ${problems.length} 件`);
+const gaps = windGaps(map, WIND, W.out, now); if (gaps.length) console.log(`缺風：${gaps.join("、")}`);
 report(problems);
