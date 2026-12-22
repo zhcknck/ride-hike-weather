@@ -635,7 +635,7 @@ function todayHtml(ds){
   const main = b.r.L.slice().sort((x, y) => y[1] - x[1])[0], why1 = main ? whyOf(main[0]) : "";
   // 卡片的原因那行不重複特報，也不重複標題已經講的主因
   const rL = {...b.r, L: b.r.L.filter(x => !(warn && x[2] === "強風特報") && !(b.r.lv === 4 && x === main))};
-  const say = ok ? `<span>${esc(b.P.name)}</span>・<span>${LB[b.r.lv]}</span>` : b.r.lv === 4 ? `<span>${lab}別${act}${why1 ? "，" : ""}</span>${why1 ? `<span>${esc(why1)}</span>` : ""}` : `${lab}不建議${act}`;
+  const say = ok ? `<span>${esc(b.P.name)}</span> <span>${LB[b.r.lv]}</span>` : b.r.lv === 4 ? `<span>${lab}別${act}${why1 ? "，" : ""}</span>${why1 ? `<span>${esc(why1)}</span>` : ""}` : `${lab}不建議${act}`;
   // 原因那行用白話（風可能偏大、會下雨），扣幾分和怎麼估的留在每天展開裡
   const cT = causes(rL, 2).filter(c => !(b.r.lv === 4 && main && c === plainCause(main)));
   const J = a => a.filter(Boolean).map(x => `<span${x.length > 16 ? ' class="wr"' : ""}>${x}</span>`).join("・");
