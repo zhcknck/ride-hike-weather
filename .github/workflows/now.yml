@@ -1,7 +1,7 @@
 name: 抓實況
 on:
   schedule:
-    - cron: "23 0-13,23 * * *" # 每小時 07:23–21:23（台北）
+    - cron: "41 0-13,23 * * *" # 每小時 07:41–21:41（台北）
   workflow_dispatch:
 permissions: {}
 # 抓資料的工作共用一組，排隊跑，免得同時 commit 打架
