@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
 import {rain, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -92,6 +92,13 @@ test("低溫特報只看臺北市", () => {
   assert.deepEqual(coldNames(c([{areaDesc: "苗栗縣"}, {areaDesc: "臺北市"}]), now, T), ["低溫特報"]);
   assert.deepEqual(coldNames(c([{areaDesc: "苗栗縣"}, {areaDesc: "新北市"}]), now, T), []);
   assert.deepEqual(coldNames(c(undefined), now, T), ["低溫特報"]);
+});
+test("空氣品質和紫外線", () => {
+  const time = [], us_aqi = []; for (const d of ["23", "24", "25"]) for (let h = 0; h < 24; h++) { time.push(`2026-12-${d}T${String(h).padStart(2, "0")}:00`); us_aqi.push(d === "25" && h > 9 ? null : h === 3 ? 190 : h === 12 ? 82.4 : 50); }
+  const uv = {time: ["2026-12-23", "2026-12-24", "2026-12-26"], uv_index_max: [5.05, null, 6.6]};
+  // 半夜的高值不算、只有半天的不算、缺的寫 null
+  assert.deepEqual(airDays({time, us_aqi}, uv), {"2026-12-23": [82, 5], "2026-12-24": [82, null], "2026-12-26": [null, 7]});
+  assert.deepEqual(airDays(null, uv), {"2026-12-23": [null, 5], "2026-12-26": [null, 7]}); assert.throws(() => airDays(null, null));
 });
 test("缺風要說得出原因", () => {
   const now = Date.parse("2026-12-22T11:00:00+08:00"), st = (t, v) => ({ObsTime: {DateTime: `2026-12-22T${t}:00+08:00`}, WeatherElement: {WindSpeed: v}});

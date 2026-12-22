@@ -3,7 +3,7 @@
 import {readData, writeData, cwa, cwaFile, report, taipei} from "./lib/util.mjs";
 import {TOWNS, PARK, ALL_IDS} from "./lib/places.mjs";
 import {findLocation, table3h, tableWeek} from "./lib/forecast.mjs";
-import {fetchOm, fetchMm} from "./lib/openmeteo.mjs";
+import {fetchOm, fetchMm, fetchAir} from "./lib/openmeteo.mjs";
 import {fetchWarn, fetchCold} from "./lib/warn.mjs";
 import {boot, loadAll, predict} from "./lib/engine.mjs";
 import {prune} from "./lib/verify.mjs";
@@ -36,12 +36,14 @@ const cold = await fetchCold().catch(e => { console.log(`低溫特報：${e.mess
 if (wind || cold) out.warn = [...new Set([...(cold || []), ...(wind || [])])].join("、");
 
 const om = await attempt("Open-Meteo", fetchOm); if (om) out.om = om;
+// 空氣和紫外線只是顯示，抓不到留舊的（照日期存，不會拿錯天），不讓 workflow 變紅
+const air = await fetchAir().catch(e => { console.log(`空氣品質：${e.message}`); return null; }); if (air) out.air = air;
 const mm = await attempt("三模式雨量", fetchMm); if (mm) writeData("mm", mm);
 
 const missing = ALL_IDS.filter(id => !out.P[id]); if (missing.length) throw new Error(`少了地點：${missing}`);
 // 頁面照 P 的順序列資料來源，固定順序也讓 diff 好讀
 out.P = Object.fromEntries(ALL_IDS.map(id => [id, out.P[id]]));
-if (start || om) writeData("forecast", out);
+if (start || om || air) writeData("forecast", out);
 
 // 對帳用的預測：一天只記第一次（早上那次），下午手動重跑不能蓋掉，不然等於看著答案改預測
 await attempt("記下預測", () => {

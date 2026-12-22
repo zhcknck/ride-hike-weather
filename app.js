@@ -543,6 +543,13 @@ function gDoubt(P, iso, b, w){
   if (o) return b - o.ref >= 2 ? `${o.name} ${o.at} 實測風 ${o.w} 級${o.g != null ? `、陣風 ${o.g} 級` : ""}` : null;
   return w != null && b - w >= 4 ? `氣象署預報風 ${w} 級` : null;
 }
+// 空氣品質（AQI）和紫外線：Open-Meteo 推估，只提醒不扣分。分級照環境部
+function airOf(iso){
+  const x = DATA.air && DATA.air[iso]; if (!x) return null;
+  const [q, u] = x, lv = (v, cut) => cut.filter(c => v > c).length, a = q == null ? null : lv(q, [50, 100, 150, 200, 300]), s = u == null ? null : lv(u, [2, 5, 7, 10]);
+  return {t: [a != null ? `空氣${["良好", "普通", "對敏感族群不好", "不健康", "很不健康", "危害健康"][a]}（AQI ${q}）` : "", s != null ? `紫外線${["低", "中", "高", "很高", "危險"][s]}（${u}）` : ""].filter(Boolean),
+    tips: [a >= 3 ? "空氣不健康，別劇烈運動" : a === 2 ? "空氣差，過敏或氣喘的人戴口罩" : "", s >= 2 ? "紫外線強，防曬、多帶水" : ""].filter(Boolean)};
+}
 function tags(P, r, mode, iso){
   const d = r.d, T = [], bike = mode === "bike", hw = bike && iso ? headwind(P, iso) : null;
   if (d.amin != null && d.amin <= (P.kind === "river" ? 12 : 10)) T.push(d.amin <= 8 ? "保暖層＋手套" : "防風外套");
@@ -552,6 +559,7 @@ function tags(P, r, mode, iso){
   if (!bike && (d.rainTxt || (d.popPrevN || 0) >= 50)) T.push("防滑鞋，石階小心");
   if (d.popN != null && d.popN >= 70) T.push("晚上雨大，早點結束");
   if (r.L.some(([, , s]) => /霧/.test(s || ""))) T.push(bike ? "起霧：開前後燈、下坡放慢" : "起霧：走熟的路、別上岔路、帶頭燈");
+  if (iso) T.push(...((airOf(iso) || {}).tips || []));
   return T;
 }
 // 最穩時段：白天、降雨最低、風最小，連續的格子
@@ -643,7 +651,7 @@ function todayHtml(ds){
   // 出門小幫手：騎車寫逆風順風、爬山寫展望，再加最晚出發（只在可以去的時候）
   const gx = ok ? lastGo(b.P, iso, mode) : null, hx = ok && mode === "bike" ? headwind(b.P, iso) : null, vx = ok && mode === "hike" ? viewOf(b.P, iso) : null;
   const ax = [hx && hx.b >= 3 ? hx.sh : "", vx ? vx.sh : "", gx ? (gx.late ? "已過最晚出發時間" : `最晚 ${gx.hm} 出發`) : ""].filter(Boolean);
-  const exH = ax.length ? `<p class="hint">${J(ax.map(esc))}</p>` : "";
+  const aq = b.r.lv < 4 ? (airOf(iso) || {tips: []}).tips : [], exH = (ax.length ? `<p class="hint">${J(ax.map(esc))}</p>` : "") + aq.map(x => `<p class="hint">${esc(x)}</p>`).join("");
   const hint = (warn ? (wi ? `<p class="hint"><b class="wa">${esc(warn.split("、").sort((x, y) => /強風/.test(y) - /強風/.test(x)).join("、"))}</b></p>`
       : `<p class="hint">${esc(warn)}（${esc(b.P.cn || (mode === "bike" ? "往" + b.P.name.split("→").pop() : b.P.name.split("・").pop()))}影響不大）</p>`) : "")
     + (cT.length ? `<p class="hint${b.r.lv >= 3 ? " rs" : ""}">${J(cT.map(esc))}</p>` : "")
@@ -849,7 +857,8 @@ ${rgR ? `<p class="rgn">還早：${daysBetween(today, iso)} 天後的預報常�
 ${S.length ? `<ul class="rs">${top3.map(x => `<li><span>${esc(plainLong(x))}</span><b>−${x[1]}</b></li>`).join("")}${rest ? `<li><span>其他</span><b>−${rest}</b></li>` : ""}</ul>` : ""}
 ${stripHtml(st, P, iso, d)}
 ${adHtml(P, iso)}
-<p class="sm3">日出 ${hm(sr)}・日落 ${hm(ss)}・平均風 ${d.wind ?? "–"} 級・晚上${esc(d.wxN || "查不到")}</p>
+<p class="sm3">日出 ${hm(sr)}・日落 ${hm(ss)}・平均風 ${d.wind ?? "–"} 級・晚上${esc(d.wxN || "查不到")}</p>${(airOf(iso) || {t: []}).t.length ? `
+<p class="sm3">${airOf(iso).t.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
 ${T.length ? `<div class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
 <details class="how"><summary>怎麼算的</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : "其他時段會下雨"}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
@@ -991,7 +1000,7 @@ document.getElementById("bBike").onclick = () => { if (mode !== "bike") document
 document.getElementById("bHike").onclick = () => { if (mode !== "hike") document.getElementById("more").open = false; mode = "hike"; save(); render(); };
 const NM = {"6301100": "臺北市士林區", "6301200": "臺北市北投區", "6301000": "臺北市內湖區", "6300400": "臺北市中山區", "6300200": "臺北市信義區", "6300500": "臺北市中正區", "6300600": "臺北市大同區", "6300800": "臺北市文山區", "6300900": "臺北市南港區", "E028": "陽明山遊客中心",
   "6502700": "新北市金山區", "6501000": "新北市淡水區", "6502400": "新北市平溪區", "6502600": "新北市貢寮區", "6502900": "新北市烏來區"};
-document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，每天早上 6:47 更新一次。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
+document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，每天早上 6:47 更新一次。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。空氣品質（AQI，美國標準，來自 CAMS）和紫外線也是 Open-Meteo 的模式推估。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
 // ---- 今天準嗎：一鍵回饋，存在舊版網頁自己的資料庫（獨立網站沒有資料庫，這一列不會出現），之後對帳一起看 ----
 var FB = {db: null, all: {}, busy: false};
 const fbKey = () => `${tp(nowMs()).iso}-${mode}`;

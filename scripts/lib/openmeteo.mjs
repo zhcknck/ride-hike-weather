@@ -24,6 +24,20 @@ export async function fetchMm(){
     if (!Array.isArray(a) || a.filter(v => v != null).length < 24) throw new Error(`Open-Meteo：${m} 沒有雨量`); g[k][s] = a.map(r1); } });
   return {start: j[0].hourly.time[0], time: stamp(), g};
 }
+// 空氣品質和紫外線：整個台北看一點就夠（空氣模式一格約 40 公里）。只顯示不算分。回傳 {日期: [AQI, 紫外線]}，查不到是 null
+export function airDays(aq, uv){
+  const d = {}, H = {};
+  (aq && aq.time || []).forEach((t, i) => { const h = +t.slice(11, 13), v = aq.us_aqi[i]; if (h >= 7 && h <= 17 && v != null) (H[t.slice(0, 10)] = H[t.slice(0, 10)] || []).push(v); });
+  for (const [k, v] of Object.entries(H)) if (v.length >= 6) d[k] = [Math.round(Math.max(...v)), null]; // 最後一天常只有半天，不拿來當整天
+  (uv && uv.time || []).forEach((k, i) => { const v = uv.uv_index_max[i]; if (v != null) d[k] = [d[k] ? d[k][0] : null, Math.round(v)]; });
+  if (!Object.keys(d).length) throw new Error("Open-Meteo：沒有空氣品質和紫外線");
+  return d;
+}
+export async function fetchAir(){
+  const at = `latitude=${GRID.tpe[0]}&longitude=${GRID.tpe[1]}&timezone=Asia%2FTaipei&forecast_days=7`, ok = r => r.status === "fulfilled" ? r.value : null;
+  const [a, u] = await Promise.allSettled([getJson(`https://air-quality-api.open-meteo.com/v1/air-quality?${at}&hourly=us_aqi`), getJson(`${API}${at}&daily=uv_index_max`)]);
+  return airDays((ok(a) || {}).hourly, (ok(u) || {}).daily);
+}
 // 每格是「前 1 小時」的雨量：11:00 那格＝10–11 時。接下來 60 分鐘會跨兩格，重疊不到 10 分鐘的不算
 export function nextKeys(ms){
   const H = 3600e3, end = (Math.floor(ms / H) + 1) * H;
