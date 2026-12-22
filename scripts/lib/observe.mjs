@@ -1,0 +1,36 @@
+// 測站觀測 JSON -> 頁面 NOW 的格式
+import {parseTime} from "./util.mjs";
+const BFT = [0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
+const bft = v => BFT.filter(x => v >= x).length;
+// 雨量特殊碼：T 雨跡、-98 連續 6 小時沒雨 → 0；X 故障、-99 缺值 → 查不到
+export const mm = v => { const s = String(v ?? "").trim(); if (s === "T" || Number(s) === -98) return 0; const n = Number(s); return s === "" || Number.isNaN(n) || n < 0 ? null : n; };
+const ms = v => { const n = Number(v); return v == null || v === "" || Number.isNaN(n) || n < 0 ? null : n; };
+export const stations = (...recs) => new Map(recs.flatMap(r => r.Station || []).map(s => [s.StationId, s]));
+export const obsTime = s => parseTime(s.ObsTime && s.ObsTime.DateTime);
+const fresh = (s, now) => s && Math.abs(now - obsTime(s)) <= 2 * 3600e3;
+
+export function rain(map, table, now){
+  const st = {}; let obs = 0;
+  for (const [name, id] of Object.entries(table)) { const s = map.get(id + "0") || map.get(id); if (!fresh(s, now)) continue;
+    const E = s.RainfallElement, v = k => mm(E[k] && E[k].Precipitation);
+    st[name] = {id, m10: v("Past10Min"), h1: v("Past1hr"), h3: v("Past3hr")}; obs = Math.max(obs, obsTime(s)); }
+  return {st, obs};
+}
+// [風力級, 陣風級]；陣風查不到寫 null
+export function wind(map, table, now){
+  const out = {}; let at = 0;
+  for (const [name, id] of Object.entries(table)) { const s = map.get(id); if (!fresh(s, now)) continue;
+    const w = ms(s.WeatherElement.WindSpeed), g = ms(s.WeatherElement.GustInfo && s.WeatherElement.GustInfo.PeakGustSpeed);
+    if (w == null) continue; out[name] = [bft(w), g == null ? null : bft(g)]; at = Math.max(at, obsTime(s)); }
+  return {out, at};
+}
+export function visibility(map, table, now){
+  const out = {}; let at = 0;
+  for (const [name, id] of Object.entries(table)) { const s = map.get(id); if (!fresh(s, now)) continue;
+    const txt = v => { const t = String(v ?? "").trim(); return /^(-99|X|)$/.test(t) ? null : t; };
+    const v = txt(s.WeatherElement.VisibilityDescription), x = txt(s.WeatherElement.Weather); if (v == null && x == null) continue;
+    out[name] = [v ?? "無觀測", x ?? ""]; at = Math.max(at, obsTime(s)); }
+  return {out, at};
+}
+// 下一格（1 小時）雨量 -> 會下／可能下／不會下。門檻＝頁面三小時格的 2 mm、0.3 mm 除以 3
+export const nextWord = v => v == null ? null : v >= 0.7 ? "會下" : v >= 0.1 ? "可能下" : "不會下";

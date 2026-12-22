@@ -1,0 +1,18 @@
+# CLAUDE.md — ride-hike-weather 專案憲法
+last-verified: 2026-12-22
+> 定位：個人用的騎車／爬山天氣評分靜態站。評分邏輯從舊單頁原封不動搬來，不是重寫。
+
+## 刻意取捨，不是債
+- `app.js` 的評分、文字、版面和舊頁面一致；要改分數先問使用者。
+- `data/forecast.json` 用「整列文字」格式：因為 app.js 的 parseWeek/parse3h 吃這個，改格式等於重寫評分。
+- `now.json` 的 `radar` 其實是 Open-Meteo 推估，沿用欄位名是為了不動 app.js；`cam` 永遠是空的。
+- 不用框架、沒有 npm 相依。
+
+## 測試與部署
+- 驗收：`node --test test/transform.test.mjs`；`node test/parity.mjs 舊頁面.html`（不同 0 組）。
+- 部署：main 有新 commit 上 GitHub 就上線（pages.yml）；抓資料的 workflow 也會部署。
+
+## 危險區
+- repo 可能是公開的：授權碼、姓名、email 都不能進檔案或 log。氣象署授權碼在網址 query 裡，錯誤訊息不能印網址。
+- 格點座標（`scripts/lib/places.mjs`）是反推出來的，改了分數就和舊版不同。
+- 國家公園預報是 F-B0053-041／039；雨量站官方站號＝舊頁面 5 碼＋尾巴補 0。

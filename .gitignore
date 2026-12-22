@@ -1,0 +1,6 @@
+.env
+.env.*
+.claude/
+node_modules/
+tmp/
+_site/

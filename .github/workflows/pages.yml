@@ -1,0 +1,34 @@
+name: 部署網站
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # 機器人的 commit 不會觸發 push 事件，所以抓資料的 workflow 直接呼叫這支
+  workflow_call:
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+      # 只上傳網頁要用的檔案
+      - run: mkdir _site && cp -r index.html app.js loader.js manifest.json robots.txt icons fonts data _site/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+      - id: d
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

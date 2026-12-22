@@ -1,0 +1,52 @@
+// 每天早上：氣象署預報＋特報、Open-Meteo、三模式，再記下今天和週末的預測。
+// 每一塊各自失敗各自保留舊資料；鄉鎮是一個一個保留，頁面會標出「預報是 X/X 的」。
+import {readData, writeData, cwa, report, taipei} from "./lib/util.mjs";
+import {TOWNS, PARK, ALL_IDS} from "./lib/places.mjs";
+import {findLocation, table3h, tableWeek} from "./lib/forecast.mjs";
+import {fetchOm, fetchMm} from "./lib/openmeteo.mjs";
+import {boot, loadAll, predict} from "./lib/engine.mjs";
+import {prune} from "./lib/verify.mjs";
+
+const now = Date.now(), today = taipei(now).iso, problems = [], old = readData("forecast");
+const attempt = async (name, f) => { try { return await f(); } catch (e) { problems.push(`${name}：${e.message}`); return null; } };
+const out = {...old, P: {...old.P}};
+
+const groups = [...Object.values(TOWNS).map(g => ({...g, items: Object.entries(g.list)})), {...PARK, items: [[PARK.id, PARK.match]]}];
+let start = null;
+for (const g of groups) {
+  const recs = await attempt(`預報 ${g.d3}/${g.wk}`, () => Promise.all([cwa(g.d3), cwa(g.wk)])); if (!recs) continue;
+  for (const [id, want] of g.items) await attempt(id, () => {
+    const h = table3h(findLocation(recs[0], want)), w = tableWeek(findLocation(recs[1], want), today, old.P[id] && old.P[id].w);
+    out.P[id] = {h: h.h, w}; start = Math.max(start ?? 0, h.start);
+  });
+}
+// 資料時間＝預報表的第一個時段（API 沒給發布時間）；06:47 抓到的是 06:00 起，和舊頁面一致
+if (start) { const t = taipei(start); out.time = `${t.mo}/${t.d} (${"日一二三四五六"[t.wd]}) ${t.hm}`; out.year = t.y; }
+
+// 特報抓失敗要清空：留著昨天的會誤扣分
+if (start) out.warn = "";
+await attempt("特報", async () => { out.warn = await fetchWarn(); });
+async function fetchWarn(){
+  const rec = await cwa("W-C0033-001", {locationName: "臺北市"}), loc = (rec.location || []).find(l => l.locationName === "臺北市");
+  if (!loc) throw new Error("沒有臺北市");
+  return [...new Set((loc.hazardConditions?.hazards || []).map(h => h.info || h.hazard?.info).filter(Boolean).map(i => `${i.phenomena}${i.significance || ""}`))].join("、");
+}
+const om = await attempt("Open-Meteo", fetchOm); if (om) out.om = om;
+const mm = await attempt("三模式雨量", fetchMm); if (mm) writeData("mm", mm);
+
+const missing = ALL_IDS.filter(id => !out.P[id]); if (missing.length) throw new Error(`少了地點：${missing}`);
+// 頁面照 P 的順序列資料來源，固定順序也讓 diff 好讀
+out.P = Object.fromEntries(ALL_IDS.map(id => [id, out.P[id]]));
+if (start || om) writeData("forecast", out);
+
+// 對帳用的預測：一天只記第一次（早上那次），下午手動重跑不能蓋掉，不然等於看著答案改預測
+await attempt("記下預測", () => {
+  if (!start) throw new Error("今天沒抓到氣象署預報，不記預測");
+  const all = loadAll(), V = all.VERIFY, r = predict(boot(all));
+  if (!V.p[r.iso]) V.p[r.iso] = r.p;
+  for (const [k, v] of Object.entries(r.w)) if (!V.w[k]) V.w[k] = v;
+  writeData("verify", prune(V, today));
+});
+console.log(`預報 ${out.time}，特報「${out.warn}」，Open-Meteo ${out.om && out.om.time}，問題 ${problems.length} 件`);
+report(problems);
+if (!start && !om && !mm) process.exit(1);

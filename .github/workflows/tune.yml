@@ -1,0 +1,42 @@
+name: 每週調整
+on:
+  schedule:
+    - cron: "37 12 * * 0" # 每週日 20:37（台北）
+  workflow_dispatch:
+permissions: {}
+# 抓資料的工作共用一組，排隊跑，免得同時 commit 打架
+concurrency:
+  group: data
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: run
+        run: node scripts/tune.mjs
+      - id: commit
+        run: bash scripts/commit-data.sh "每週調整"
+      # 抓到的部分已經存好、照樣上線；有任何一塊失敗就讓這次變紅，GitHub 會寄信通知
+      - if: steps.run.outputs.problems != '0'
+        run: |
+          echo "::error::有資料沒抓到，已保留舊資料，細節看上面的警告"
+          exit 1
+  deploy:
+    needs: update
+    if: ${{ !cancelled() && needs.update.outputs.changed == '1' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
