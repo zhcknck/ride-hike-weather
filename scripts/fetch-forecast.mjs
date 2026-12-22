@@ -1,6 +1,6 @@
 // 每天早上：氣象署預報＋特報、Open-Meteo、三模式，再記下今天和週末的預測。
 // 每一塊各自失敗各自保留舊資料；鄉鎮是一個一個保留，頁面會標出「預報是 X/X 的」。
-import {readData, writeData, cwa, report, taipei} from "./lib/util.mjs";
+import {readData, writeData, cwa, cwaFile, report, taipei} from "./lib/util.mjs";
 import {TOWNS, PARK, ALL_IDS} from "./lib/places.mjs";
 import {findLocation, table3h, tableWeek} from "./lib/forecast.mjs";
 import {fetchOm, fetchMm} from "./lib/openmeteo.mjs";
@@ -14,7 +14,7 @@ const out = {...old, P: {...old.P}};
 const groups = [...Object.values(TOWNS).map(g => ({...g, items: Object.entries(g.list)})), {...PARK, items: [[PARK.id, PARK.match]]}];
 let start = null;
 for (const g of groups) {
-  const recs = await attempt(`預報 ${g.d3}/${g.wk}`, () => Promise.all([cwa(g.d3), cwa(g.wk)])); if (!recs) continue;
+  const recs = await attempt(`預報 ${g.d3}/${g.wk}`, () => Promise.all([g.d3, g.wk].map(g.file ? cwaFile : id => cwa(id)))); if (!recs) continue;
   for (const [id, want] of g.items) await attempt(id, () => {
     const h = table3h(findLocation(recs[0], want)), w = tableWeek(findLocation(recs[1], want), today, old.P[id] && old.P[id].w);
     out.P[id] = {h: h.h, w}; start = Math.max(start ?? 0, h.start);
@@ -43,7 +43,8 @@ if (start || om) writeData("forecast", out);
 await attempt("記下預測", () => {
   if (!start) throw new Error("今天沒抓到氣象署預報，不記預測");
   const all = loadAll(), V = all.VERIFY, r = predict(boot(all));
-  if (!V.p[r.iso]) V.p[r.iso] = r.p;
+  // 中午以後才補跑就不記今天的：那時只剩半天，拿去對整天的實測會失真
+  if (!V.p[r.iso] && taipei(now).h < 12) V.p[r.iso] = r.p;
   for (const [k, v] of Object.entries(r.w)) if (!V.w[k]) V.w[k] = v;
   writeData("verify", prune(V, today));
 });

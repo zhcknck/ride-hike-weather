@@ -44,6 +44,15 @@ export async function cwa(id, params = {}){
   if (String(j.success) !== "true" || !j.records) throw new Error(`${id}：回應沒有 records`);
   return j.records;
 }
+// 育樂預報（國家公園）不在 datastore API 裡，只有檔案下載；外層是 cwaopendata，單筆時陣列會變成物件
+export async function cwaFile(id){
+  const key = process.env.CWA_KEY; if (!key) throw new Error("沒有設定 CWA_KEY");
+  const j = await getJson(`https://opendata.cwa.gov.tw/fileapi/v1/opendataapi/${id}?${new URLSearchParams({Authorization: key, downloadType: "WEB", format: "JSON"})}`);
+  const arr = v => v == null ? [] : Array.isArray(v) ? v : [v], root = j.cwaopendata || j, ds = root.Dataset || root.dataset || root;
+  const Location = arr(ds.Locations || ds.locations).flatMap(x => arr(x.Location || x.location));
+  if (!Location.length) throw new Error(`${id}：回應沒有 Location`);
+  return {Locations: [{Location: Location.map(l => ({...l, WeatherElement: arr(l.WeatherElement).map(e => ({...e, Time: arr(e.Time).map(t => ({...t, ElementValue: arr(t.ElementValue)}))}))}))}]};
+}
 // 給 workflow 用：部分失敗時照樣 commit 成功的部分，最後一步再讓整個工作變紅
 export function report(problems){
   for (const p of problems) console.log(`::warning::${p}`);

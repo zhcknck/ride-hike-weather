@@ -7,11 +7,13 @@ export const mm = v => { const s = String(v ?? "").trim(); if (s === "T" || Numb
 const ms = v => { const n = Number(v); return v == null || v === "" || Number.isNaN(n) || n < 0 ? null : n; };
 export const stations = (...recs) => new Map(recs.flatMap(r => r.Station || []).map(s => [s.StationId, s]));
 export const obsTime = s => parseTime(s.ObsTime && s.ObsTime.DateTime);
-const fresh = (s, now) => s && Math.abs(now - obsTime(s)) <= 2 * 3600e3;
+const fresh = (s, now, h = 2) => s && Math.abs(now - obsTime(s)) <= h * 3600e3;
 
 export function rain(map, table, now){
   const st = {}; let obs = 0;
-  for (const [name, id] of Object.entries(table)) { const s = map.get(id + "0") || map.get(id); if (!fresh(s, now)) continue;
+  for (const [name, id] of Object.entries(table)) { const s = map.get(id + "0") || map.get(id);
+    // 雨量每 10 分鐘一筆，落後超過 1 小時的站當成沒資料，免得把早就停的雨寫成正在下
+    if (!fresh(s, now, 1)) continue;
     const E = s.RainfallElement, v = k => mm(E[k] && E[k].Precipitation);
     st[name] = {id, m10: v("Past10Min"), h1: v("Past1hr"), h3: v("Past3hr")}; obs = Math.max(obs, obsTime(s)); }
   return {st, obs};

@@ -24,10 +24,10 @@ export async function fetchMm(){
     if (!Array.isArray(a) || a.filter(v => v != null).length < 24) throw new Error(`Open-Meteo：${m} 沒有雨量`); g[k][s] = a.map(r1); } });
   return {start: j[0].hourly.time[0], time: stamp(), g};
 }
-// 下一個整點那格（＝這個整點到下個整點）的雨量 mm
+// 最能代表「接下來 1 小時」的那格雨量 mm：一格是整點到整點，前半小時看目前這格，後半小時看再下一格
 export async function fetchNextRain(ms){
   const j = list(await getJson(`${API}${base}&hourly=precipitation&forecast_days=2`));
-  const n = taipei((Math.floor(ms / 3600e3) + 1) * 3600e3), key = `${n.iso}T${n.hm}`, i = j[0].hourly.time.indexOf(key);
+  const n = taipei((Math.round(ms / 3600e3 + 1e-9) + 1) * 3600e3), key = `${n.iso}T${n.hm}`, i = j[0].hourly.time.indexOf(key);
   if (i < 0) throw new Error("Open-Meteo：找不到下一格");
-  return {at: n.hm, mm: Object.fromEntries(KEYS.map((k, q) => [k, j[q].hourly.precipitation[i]]))};
+  return {mm: Object.fromEntries(KEYS.map((k, q) => [k, j[q].hourly.precipitation[i]]))};
 }

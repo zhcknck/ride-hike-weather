@@ -44,8 +44,9 @@ test("每週調整", () => {
   assert.deepEqual(adjust(T, S({}), "2026-12-27").changes, []);
   const r = adjust(T, S({nopAll: {dry: 10, dryButWet: 1, wet: 20, wetButDry: 15}, gustAll: {gustN: 30, gustBias: -1.4}}), "2026-12-27");
   assert.equal(r.T.nopScale, 0.9); assert.equal(r.T.gScale, 1.1); assert.match(r.T.note, /1\.0→0\.9/);
-  assert.deepEqual(adjust(r.T, S({gustAll: {gustN: 30, gustBias: 2}}), "2026-12-27").changes, []);
-  assert.equal(adjust({...T, gScale: 0.6}, S({gustAll: {gustN: 30, gustBias: 2}}), "2026-12-27").T.gScale, 0.6);
+  assert.deepEqual(adjust(r.T, S({gustAll: {gustN: 30, gustBias: 2}}), "2027-01-17").changes, []);
+  assert.equal(adjust(r.T, S({gustAll: {gustN: 30, gustBias: 2}}), "2027-01-24").T.gScale, 1);
+  assert.equal(adjust({...T, gScale: 0.8}, S({gustAll: {gustN: 30, gustBias: 2}}), "2026-12-27").T.gScale, 0.8);
 });
 test("保留天數", () => {
   const V = prune({p: {"2026-12-01": 1, "2026-12-10": 1}, o: {"2026-12-12 09": 1, "2026-12-08 09": 1, "2026-11-10 09": 1}, w: {"2026-12-01>2026-12-05": 1, "2026-11-01>2026-11-07": 1}}, "2026-12-22");

@@ -1,11 +1,11 @@
 // 驗收用：隨機抽 20 個數字（溫度、降雨機率、風級），拿 data/forecast.json 對氣象署 API 原始回應。
 // 故意不用 lib/forecast.mjs 的轉換，免得同一個錯兩邊一起錯。先跑「抓預報」再馬上跑這支。
-import {readData, cwa} from "./lib/util.mjs";
+import {readData, cwa, cwaFile} from "./lib/util.mjs";
 import {TOWNS, PARK} from "./lib/places.mjs";
 const F = readData("forecast"), pool = [], cells = s => s.trim().split(/\s+/).slice(1);
 const hour = s => String(s).slice(0, 13).replace(" ", "T");
 for (const g of [...Object.values(TOWNS).map(t => ({...t, items: Object.entries(t.list)})), {...PARK, items: [[PARK.id, PARK.match]]}]) {
-  const [a, b] = await Promise.all([cwa(g.d3), cwa(g.wk)]);
+  const [a, b] = await Promise.all([g.d3, g.wk].map(g.file ? cwaFile : id => cwa(id)));
   for (const [id, want] of g.items) { const at = r => r.Locations[0].Location.find(l => want instanceof RegExp ? want.test(l.LocationName) : l.LocationName === want);
     const raw = (l, el, f) => new Map(l.WeatherElement.find(e => e.ElementName === el).Time.map(t => [hour(t.StartTime || t.DataTime), t.ElementValue[0][f]]));
     const {h, w} = F.P[id], [mo, d] = h["日期"].match(/(\d+)\/(\d+)/).slice(1).map(Number); let ms = Date.UTC(F.year, mo - 1, d), prev = -1;

@@ -6,7 +6,7 @@ export const TOWNS = {
   newTaipei: {d3: "F-D0047-069", wk: "F-D0047-071", list: {"6502700": "金山區", "6501000": "淡水區", "6502400": "平溪區", "6502600": "貢寮區", "6502900": "烏來區"}},
 };
 // 國家公園：E028＝陽明山遊客中心
-export const PARK = {d3: "F-B0053-041", wk: "F-B0053-039", id: "E028", match: /陽明山.*遊客中心/};
+export const PARK = {file: true, d3: "F-B0053-041", wk: "F-B0053-039", id: "E028", match: /陽明山.*遊客中心/};
 export const ALL_IDS = [...Object.keys(TOWNS.taipei.list), PARK.id, ...Object.keys(TOWNS.newTaipei.list)];
 
 // Open-Meteo 格點 [緯度, 經度]。原頁面沒寫座標，這組是拿頁面 2026-12-21 的數字
