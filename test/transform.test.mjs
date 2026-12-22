@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
 import {rain, wind, visibility, stations, nextWord, mm} from "../scripts/lib/observe.mjs";
-import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -51,4 +51,12 @@ test("每週調整", () => {
 test("保留天數", () => {
   const V = prune({p: {"2026-12-01": 1, "2026-12-10": 1}, o: {"2026-12-12 09": 1, "2026-12-08 09": 1, "2026-11-10 09": 1}, w: {"2026-12-01>2026-12-05": 1, "2026-11-01>2026-11-07": 1}}, "2026-12-22");
   assert.deepEqual([Object.keys(V.p), Object.keys(V.o), Object.keys(V.w)], [["2026-12-10"], ["2026-12-12 09"], ["2026-12-01>2026-12-05"]]);
+});
+test("特報", () => {
+  const hz = (...p) => ({hazardConditions: {hazards: p.map(phenomena => ({info: {phenomena, significance: "特報"}}))}});
+  const rec = {location: [{locationName: "臺北市", ...hz()}, {locationName: "屏東縣", ...hz("陸上強風")}, {locationName: "澎湖縣", ...hz("陸上強風", "濃霧")}]};
+  assert.deepEqual(warnNames(rec, null), ["陸上強風特報", "濃霧特報"]); assert.deepEqual(warnNames(rec, /臺北市/), []);
+  assert.throws(() => warnNames({location: []}, null));
+  const now = Date.parse("2026-12-22T07:00:00+08:00"), c = e => ({record: [{info: [{headline: "低溫特報", event: "低溫", expires: e}]}]});
+  assert.deepEqual([coldNames(c("2026-12-23T00:00:00+08:00"), now), coldNames(c("2026-12-22T01:00:00+08:00"), now), coldNames({record: []}, now)], [["低溫特報"], [], []]);
 });

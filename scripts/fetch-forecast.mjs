@@ -4,6 +4,7 @@ import {readData, writeData, cwa, cwaFile, report, taipei} from "./lib/util.mjs"
 import {TOWNS, PARK, ALL_IDS} from "./lib/places.mjs";
 import {findLocation, table3h, tableWeek} from "./lib/forecast.mjs";
 import {fetchOm, fetchMm} from "./lib/openmeteo.mjs";
+import {fetchWarn, fetchCold} from "./lib/warn.mjs";
 import {boot, loadAll, predict} from "./lib/engine.mjs";
 import {prune} from "./lib/verify.mjs";
 
@@ -23,14 +24,11 @@ for (const g of groups) {
 // 資料時間＝預報表的第一個時段（API 沒給發布時間）；06:47 抓到的是 06:00 起，和舊頁面一致
 if (start) { const t = taipei(start); out.time = `${t.mo}/${t.d} (${"日一二三四五六"[t.wd]}) ${t.hm}`; out.year = t.y; }
 
-// 特報抓失敗要清空：留著昨天的會誤扣分
+// 特報抓失敗要清空：留著昨天的會誤扣分。強風和低溫分開抓，低溫失敗不能連累強風（只有強風影響分數）
 if (start) out.warn = "";
-await attempt("特報", async () => { out.warn = await fetchWarn(); });
-async function fetchWarn(){
-  const rec = await cwa("W-C0033-001", {locationName: "臺北市"}), loc = (rec.location || []).find(l => l.locationName === "臺北市");
-  if (!loc) throw new Error("沒有臺北市");
-  return [...new Set((loc.hazardConditions?.hazards || []).map(h => h.info || h.hazard?.info).filter(Boolean).map(i => `${i.phenomena}${i.significance || ""}`))].join("、");
-}
+const wind = await attempt("特報", fetchWarn), cold = await attempt("低溫特報", fetchCold);
+if (wind || cold) out.warn = [...new Set([...(cold || []), ...(wind || [])])].join("、");
+
 const om = await attempt("Open-Meteo", fetchOm); if (om) out.om = om;
 const mm = await attempt("三模式雨量", fetchMm); if (mm) writeData("mm", mm);
 
