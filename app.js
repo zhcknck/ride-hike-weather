@@ -148,7 +148,7 @@ function lastGo(P, iso, mode){
   if (!P.rt) return null; const bike = mode === "bike", [, ss] = sun(iso, ...P.ll), hw = bike ? headwind(P, iso) : null, rt = P.rt + (hw && hw.back ? 0.5 : 0);
   const t = Math.floor((ss - rt - (bike ? 0 : 0.5)) * 6) / 6, t0 = tp(nowMs()), hrs = x => (x % 1 ? x.toFixed(1) : String(x)) + " 小時";
   return {t, hm: hm(t), late: iso === t0.iso && t0.h > t,
-    txt: bike ? `天黑前騎回外雙溪：最晚 ${hm(t)} 出發（來回約 ${hrs(rt)}${hw && hw.back ? "，回程逆風多算半小時" : ""}）` : `天黑前下山：最晚 ${hm(t)} 從登山口出發（來回約 ${hrs(rt)}，日落前留半小時）`};
+    txt: bike ? `天黑前騎回士林：最晚 ${hm(t)} 出發（來回約 ${hrs(rt)}${hw && hw.back ? "，回程逆風多算半小時" : ""}）` : `天黑前下山：最晚 ${hm(t)} 從登山口出發（來回約 ${hrs(rt)}，日落前留半小時）`};
 }
 // 山頂展望：陽明山的山先看 900 百帕濕度（約七星山頂高）估山頂在不在雲裡，其他看氣象署天氣晴／多雲／陰；不含空汙
 function viewOf(P, iso){
@@ -182,12 +182,12 @@ const CWA = id => /^E/.test(id) ? `https://www.cwa.gov.tw/V8/C/L/NatPark/NatPark
 const YT = "https://www.youtube.com/channel/UCmfrcmj5PIsAZILkAIDjiLQ/streams", WRA = "https://fhy.wra.gov.tw/fhyv2/monitor/cctvTable";
 const PLACES = {
   bike: [
-    {id: "gd", dir: 290, wg: "gd", rt: 2, om: DATA.om && DATA.om.g && DATA.om.g.gd ? ["tpe", "gd"] : ["tpe", "ts"], wd: ["社子", "石牌", "天母"], name: "外雙溪→關渡", src: ["6301100", "6301200"], ll: [25.10, 121.50], kind: "river", gate: true, now: ["至善國中", "社子", "關渡"],
-      desc: "外雙溪接基隆河、淡水河到關渡。看臺北市士林區＋北投區預報，降雨和風取較高的；關渡河口風常比市區大",
-      cams: [["水利署河川影像", WRA]], camNote: "縣市選臺北市，基隆河看「社子島」，「草地尾」只看有沒有在下雨。外雙溪沒有公開鏡頭。"},
-    {id: "nh", dir: 115, wg: "nh", rt: 2, om: ["tpe", "nh"], wd: ["社子", "內湖", "松山"], name: "外雙溪→內湖", src: ["6301100", "6300400", "6301000"], ll: [25.08, 121.57], kind: "river", now: ["至善國中", "建國", "內湖"],
-      desc: "外雙溪接基隆河，經大直、美堤到內湖。看臺北市士林區＋中山區＋內湖區預報，降雨和風取最高的",
-      cams: [["水利署河川影像", WRA]], camNote: "縣市選臺北市，看「圓山抽水站」和「南港成美橋」。外雙溪沒有公開鏡頭。"},
+    {id: "gd", dir: 290, wg: "gd", rt: 2, om: DATA.om && DATA.om.g && DATA.om.g.gd ? ["tpe", "gd"] : ["tpe", "ts"], wd: ["社子", "石牌", "天母"], name: "士林→關渡", src: ["6301100", "6301200"], ll: [25.10, 121.50], kind: "river", gate: true, now: ["至善國中", "社子", "關渡"],
+      desc: "士林接基隆河、淡水河到關渡。看臺北市士林區＋北投區預報，降雨和風取較高的；關渡河口風常比市區大",
+      cams: [["水利署河川影像", WRA]], camNote: "縣市選臺北市，基隆河看「社子島」，「草地尾」只看有沒有在下雨。起點沒有公開鏡頭。"},
+    {id: "nh", dir: 115, wg: "nh", rt: 2, om: ["tpe", "nh"], wd: ["社子", "內湖", "松山"], name: "士林→內湖", src: ["6301100", "6300400", "6301000"], ll: [25.08, 121.57], kind: "river", now: ["至善國中", "建國", "內湖"],
+      desc: "士林接基隆河，經大直、美堤到內湖。看臺北市士林區＋中山區＋內湖區預報，降雨和風取最高的",
+      cams: [["水利署河川影像", WRA]], camNote: "縣市選臺北市，看「圓山抽水站」和「南港成美橋」。起點沒有公開鏡頭。"},
     {id: "xd", other: true, om: "tpe", name: "新店溪", src: "6300500", ll: [25.02, 121.52], kind: "river", now: ["中正橋"], desc: "馬場町、中正橋一帶河濱，看臺北市中正區預報"},
     {id: "ds", other: true, om: "tpe", name: "淡水河・大稻埕", src: "6300600", ll: [25.06, 121.51], kind: "river", now: ["太平國小"], desc: "大稻埕、延平河濱，看臺北市大同區預報"},
     {id: "up", other: true, om: "ym", fog: ["鞍部", "陽明山"], hi: true, name: "陽明山上山", src: "E028", base: "6301100", ll: [25.16, 121.55], kind: "up", now: ["擎天崗", "竹子湖"], desc: "士林上仰德大道到陽明山。降雨取士林和陽明山較高的，風和溫度看陽明山遊客中心",
@@ -991,7 +991,7 @@ document.getElementById("bBike").onclick = () => { if (mode !== "bike") document
 document.getElementById("bHike").onclick = () => { if (mode !== "hike") document.getElementById("more").open = false; mode = "hike"; save(); render(); };
 const NM = {"6301100": "臺北市士林區", "6301200": "臺北市北投區", "6301000": "臺北市內湖區", "6300400": "臺北市中山區", "6300200": "臺北市信義區", "6300500": "臺北市中正區", "6300600": "臺北市大同區", "6300800": "臺北市文山區", "6300900": "臺北市南港區", "E028": "陽明山遊客中心",
   "6502700": "新北市金山區", "6501000": "新北市淡水區", "6502400": "新北市平溪區", "6502600": "新北市貢寮區", "6502900": "新北市烏來區"};
-document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，每天早上 6:47 更新一次。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；外雙溪→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、外雙溪→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
+document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，每天早上 6:47 更新一次。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
 // ---- 今天準嗎：一鍵回饋，存在舊版網頁自己的資料庫（獨立網站沒有資料庫，這一列不會出現），之後對帳一起看 ----
 var FB = {db: null, all: {}, busy: false};
 const fbKey = () => `${tp(nowMs()).iso}-${mode}`;

@@ -78,11 +78,18 @@ test("國家公園檔案下載：單筆物件也要能讀，錯誤訊息不含�
   } finally { globalThis.fetch = real; process.env.CWA_KEY = old ?? ""; }
 });
 test("哪些預報不是今天的", () => {
-  const om = {start: "2026-12-22T00:00"}, G = {...F, om}, mm = {start: "2026-12-22T00:00"};
+  const om = {start: "2026-12-22T00:00"}, G = {...F, om, warnAt: "2026-12-22"}, mm = {start: "2026-12-22T00:00"};
   assert.deepEqual(staleParts(G, mm, "2026-12-22"), []);
   assert.deepEqual(staleParts(G, null, "2026-12-22"), ["三模式雨量"]);
   assert.deepEqual(staleParts({...G, om: {start: "2026-12-21T00:00"}}, mm, "2026-12-22"), ["Open-Meteo"]);
   const P = {...F.P, E028: {...F.P.E028, w: {...F.P.E028.w, "日期": "日期 12/21 星期一 12/22 星期二"}}};
   assert.deepEqual(staleParts({...G, P}, mm, "2026-12-22"), ["E028"]);
-  assert.equal(staleParts(G, mm, "2026-12-23").length, 17);
+  assert.deepEqual(staleParts({...G, warn: "", warnAt: "2026-12-21"}, mm, "2026-12-22"), ["特報"]);
+  assert.equal(staleParts(G, mm, "2026-12-23").length, 18);
+});
+test("低溫特報只看臺北市", () => {
+  const now = Date.parse("2026-12-22T07:00:00+08:00"), c = area => ({record: [{info: [{headline: "低溫特報", event: "低溫", expires: "2026-12-23T00:00:00+08:00", area}]}]}), T = /[臺台]北市/;
+  assert.deepEqual(coldNames(c([{areaDesc: "苗栗縣"}, {areaDesc: "臺北市"}]), now, T), ["低溫特報"]);
+  assert.deepEqual(coldNames(c([{areaDesc: "苗栗縣"}, {areaDesc: "新北市"}]), now, T), []);
+  assert.deepEqual(coldNames(c(undefined), now, T), ["低溫特報"]);
 });

@@ -32,7 +32,9 @@ jobs:
         run: node scripts/fetch-now.mjs
         env:
           CWA_KEY: ${{ secrets.CWA_KEY }}
+      # 實況抓失敗也要跑：前面補抓到的預報不能跟著丟掉
       - id: commit
+        if: ${{ !cancelled() }}
         run: bash scripts/commit-data.sh "實況"
       # 抓到的部分已經存好、照樣上線；有任何一塊失敗就讓這次變紅，GitHub 會寄信通知
       - if: steps.run.outputs.problems != '0'

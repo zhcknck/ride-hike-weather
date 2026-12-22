@@ -4,6 +4,7 @@ last-verified: 2026-12-22
 
 ## 刻意取捨，不是債
 - `app.js` 的評分、文字、版面和舊頁面一致；要改分數先問使用者。
+- 使用者決定和舊頁面不同的兩處（2026-12-22）：特報只看臺北市；路線起點對外只寫「士林」，更細的地名不能進 repo。
 - `data/forecast.json` 用「整列文字」格式：因為 app.js 的 parseWeek/parse3h 吃這個，改格式等於重寫評分。
 - `now.json` 的 `radar` 其實是 Open-Meteo 推估，沿用欄位名是為了不動 app.js；`cam` 永遠是空的。
 - 不用框架、沒有 npm 相依。
