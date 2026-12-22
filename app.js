@@ -654,7 +654,7 @@ function todayHtml(ds){
   const say = ok ? `<span>${esc(b.P.name)}</span> <span>${LB[b.r.lv]}</span>` : b.r.lv === 4 ? `<span>${lab}別${act}${why1 ? "，" : ""}</span>${why1 ? `<span>${esc(why1)}</span>` : ""}` : `${lab}不建議${act}`;
   // 原因那行用白話（風可能偏大、會下雨），扣幾分和怎麼估的留在每天展開裡
   const cT = causes(rL, 2).filter(c => !(b.r.lv === 4 && main && c === plainCause(main)));
-  const J = a => a.filter(Boolean).map(x => `<span${x.length > 16 ? ' class="wr"' : ""}>${x}</span>`).join("・");
+  const J = a => a.filter(Boolean).map(x => `<span${x.length > 16 ? ' class="wr"' : ""}>${x.replace(/風 (\d+) 級/g, "風\u00a0$1\u00a0級")}</span>`).join("・");
   const wi = warn && b.r.L.find(x => x[2] === "強風特報");
   // 出門小幫手：騎車寫逆風順風、爬山寫展望，再加最晚出發（只在可以去的時候）
   const gx = ok ? lastGo(b.P, iso, mode) : null, hx = ok && mode === "bike" ? headwind(b.P, iso) : null, vx = ok && mode === "hike" ? viewOf(b.P, iso) : null;
@@ -685,7 +685,7 @@ function heroHtml(ds){
 <div class="big s${b.r.lv}"><b${b.r.s >= 100 ? ' class="w3"' : ""}>${b.r.s}</b><span>${LB[b.r.lv]}</span></div></div>
 <button class="go hb" id="goBest" data-p="${b.P.id}" data-d="${b.iso}">看這天 ›</button>`;
 }
-// ---- 週末優先：週一到週五打開，最上面是這週六、週日的分數，旁邊一條小走勢 ----
+// ---- 週末優先：週一到週五打開，最上面是這週六、週日的分數，這幾天跳動大的標「在變」 ----
 const isWkd = iso => [6, 0].includes(dobj(iso).getUTCDay());
 const HIKE_IDS = () => PLACES.hike.filter(p => !p.other).map(p => p.id);
 // 週末日 D：從那週週一（或有資料的第一天）到昨天每天記下的分數（VERIFY.w），最後接上今天現在算的分數
@@ -697,7 +697,6 @@ function trend(D, f, live){
   const sp = pts.length >= 2 ? Math.max(...pts) - Math.min(...pts) : null;
   return {pts, tag: sp == null ? null : sp <= 15 ? "穩" : "在變"};
 }
-const spark = pts => pts.length < 2 ? "" : `<svg viewBox="0 0 40 16" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" points="${pts.map((v, i) => `${(i * 38 / (pts.length - 1) + 1).toFixed(1)},${(15 - v / 100 * 14).toFixed(1)}`).join(" ")}"/><circle cx="39" cy="${(15 - pts[pts.length - 1] / 100 * 14).toFixed(1)}" r="2" fill="currentColor"/></svg>`;
 // 雨的白話：照降雨機率講（≥70% 會下雨、30–69% 可能下雨），不再用扣分多少決定（2026-12-21 稽核：50% 原本寫成「會下雨」）
 function rainWord(s, p){
   if (/小時內|正在下|剛停/.test(s) || ["可能下雨", "可能有短暫雨", "可能有零星雨"].includes(s)) return s;
@@ -754,10 +753,10 @@ function wfHtml(){
   const cell = (m, P, D) => { const r = score(P, D, m);
     if (!r) return `<span class="c"><b class="na">查不到</b></span>`;
     const T = trend(D, w => w[P.id] ? w[P.id][0] : null, r.s); tags.push(T.tag);
-    // 格子窄：原因用最短的說法，最多兩個
-    const SH = {"可能有短暫雨": "短暫雨", "可能有零星雨": "零星雨", "可能下雨": "可能下雨", "路面濕": "路濕", "很冷、風寒": "風寒", "風可能偏大": "風偏大"};
-    const cz = r.lv >= 3 ? causes(r, 2).map(x => SH[x] || x).join("、") : "", rg = rangeOf(D, r); if (rg) wRg = Math.max(wRg, rg.w);
-    return `<button type="button" class="c" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-label="${esc(shortN(P, m) + " " + wdn(D) + " " + r.s + " 分 " + LB2[r.lv])}"><b class="s${r.lv}">${r.s}</b><span class="rt s${r.lv}">${spark(T.pts)}${T.tag ? `<i class="${T.tag === "穩" ? "st" : "ch"}">${T.tag}</i>` : ""}</span><small class="s${r.lv}">${LB2[r.lv]}</small>${cz ? `<small class="cz">${esc(cz)}</small>` : ""}${rg ? `<small class="rg">可能 ${rg.lo}–${rg.hi}</small>` : ""}</button>`; };
+    // 格子窄：原因用最短的說法，最多兩個；要標「在變」就只留一個，免得擠成三行
+    const SH = {"可能有短暫雨": "短暫雨", "可能有零星雨": "零星雨", "可能下雨": "可能下雨", "路面濕": "路濕", "很冷、風寒": "風寒", "風可能偏大": "風偏大", "還沒有降雨機率": "雨況不明"};
+    const cz = r.lv >= 3 ? causes(r, T.tag === "在變" ? 1 : 2).map(x => SH[x] || x).join("、") : "", rg = rangeOf(D, r); if (rg) wRg = Math.max(wRg, rg.w);
+    return `<button type="button" class="c l${r.lv}" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-label="${esc(shortN(P, m) + " " + wdn(D) + " " + r.s + " 分 " + LB2[r.lv])}"><span class="n"><b>${r.s}</b>${LB2[r.lv]}</span>${cz || rg || T.tag === "在變" ? `<small>${[cz ? esc(cz) : rg ? `${T.tag === "在變" ? "" : "可能 "}${rg.lo}–${rg.hi}` : "", T.tag === "在變" ? "在變" : ""].filter(Boolean).join("・")}</small>` : ""}</button>`; };
   const row = (m, P) => `<span class="nm">${esc(shortN(P, m))}</span>${D2.map(D => cell(m, P, D)).join("")}`;
   // 爬山：週六、週日各自最好的那座＋七星山、大屯山，重複的只列一次
   const hikeL = [...new Set([...D2.map(D => (top("hike", hikeAll, D) || {}).P), ...["qx", "dt"].map(id => hikeAll.find(p => p.id === id))].filter(Boolean))];
@@ -765,7 +764,7 @@ function wfHtml(){
     + `<span class="gh">騎車</span>` + bikeL.map(P => row("bike", P)).join("")
     + `<span class="gh">爬山</span>` + hikeL.map(P => row("hike", P)).join("");
   const fri = dobj(t0).getUTCDay() === 5, n = tags.filter(Boolean), ch = n.filter(x => x === "在變").length;
-  const sum = !n.length ? "" : ch ? `小線是每天看到的分數。標「在變」的這幾天跳動大，${fri ? "出門前再看一次" : "週五再看"}；「穩」的可以先排。` : "小線是每天看到的分數，這幾天都穩，可以先排。";
+  const sum = !n.length ? "" : ch ? `標「在變」的分數這幾天跳動大，${fri ? "出門前再看一次" : "週五再看"}${n.length > ch ? "；其他的可以先排" : ""}。` : "這幾天看到的分數都差不多，可以先排。";
   const vB = verdict("bike", bikeL), vH = verdict("hike", hikeAll), G = `<div class="g">${body}</div>`;
   return `<p class="k">這個週末 ${md(D2[0])}–${md(D2[1])}</p>${wRg ? `<p class="hy">還早，分數可能上下 ${wRg} 分，週五再看會比較準</p>` : ""}${vB}${vH}${G}${sum ? `<p class="sm2">${sum}</p>` : ""}`;
 }
