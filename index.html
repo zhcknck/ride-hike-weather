@@ -166,8 +166,8 @@ details.row>summary::-webkit-details-marker{display:none}
 .strip>div.dk{opacity:.35}.strip>div.nw2{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .strip b{font-size:13px;font-weight:800}
 .strip .ic{width:22px;height:22px;display:block}.strip .ic.sun{color:var(--y)}.strip .ic.pc,.strip .ic.cl{color:#b8c4be}.strip .ic.rn{color:var(--acc)}
-.strip .r,.strip .g{font-size:11px;font-weight:800;line-height:1.25;min-height:1.25em;white-space:nowrap}
-.strip .r,.ex .lg .r{color:var(--acc)}.strip .g,.ex .lg .g{color:var(--mute)}.strip .g.w,.ex .lg .g.w{color:var(--y)}.strip .g.x,.ex .lg .g.x{color:var(--r)}
+.strip .r,.strip .g,.strip .d{font-size:11px;font-weight:800;line-height:1.25;min-height:1.25em;white-space:nowrap}
+.strip .d{color:#b8c4be}.strip .r,.ex .lg .r{color:var(--acc)}.strip .g,.ex .lg .g{color:var(--mute)}.strip .g.w,.ex .lg .g.w{color:var(--y)}.strip .g.x,.ex .lg .g.x{color:var(--r)}
 .ex .lg{font-size:12px;color:var(--mute);margin:5px 0 0}
 .ex .sm3{font-size:12px;color:var(--mute);margin:10px 0 0}
 .ex .ad{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
@@ -248,7 +248,7 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 <li><b>對帳：</b>每天記下當天預測和雨量站、測站陣風實測，頁面下方顯示最近 7 天猜對幾次；每天也記下接下來週六日的預報，週末過後對上實測，看週間看到的週末分數準不準。某地方的模式陣風最近 7 天平均多估 1.5 級以上，那裡的陣風也只扣一半。</li>
 <li><b>週末優先：</b>週一到週五打開，最上面是這週六、週日：先一句結論（哪天去、去哪、另一天為什麼不行；用字跟分數一樣：70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去），下面是騎車兩條路線、爬山兩天各自最好的山和七星山、大屯山，每格寫分數和意思，不建議以下再寫主因。旁邊的小線是從週一起每天看到的那個分數；幾天內上下不超過 15 分算「穩」，可以先排，超過算「在變」，週五再看。週六、週日打開就換回今天卡和現在雨況在最上面。</li>
 <li id="tuneLi"></li>
-<li><b>出門小幫手（不算分）：</b>展開每天會看到，今天卡片也會寫。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
+<li><b>出門小幫手（不算分）：</b>展開每天會看到，今天卡片也會寫。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段卡逐格標出去程逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
 <li><b>空氣和紫外線（不算分）：</b>展開每天會看到。空氣取 7–17 時最差的 AQI，超過 100 才提醒；紫外線取當天最高，6 以上才提醒，這兩種今天卡片也會寫。都是 Open-Meteo 模式推估，整個台北用同一個數字，不是測站實測；空氣只估得到前 4 天左右。</li>
 <li><b>河濱封閉：</b>大雨或颱風時河濱常會管制，這頁查不到封閉狀態，下雨天出門前先看臺北市水利處公告。</li>
 </ul>

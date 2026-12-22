@@ -143,6 +143,14 @@ function headwind(P, iso){
   if (c > 0) return {...w, t: `${wt}，去${to}逆風、回程順風：出去慢慢騎，回來輕鬆`, sh: `去程逆風、回程順風（${wt}）`, lv: 0};
   return {...w, t: `${wt}，去${to}順風、回程逆風：去程別騎太快，留體力回來`, sh: `回程逆風（${wt}）`, lv: w.b >= 4 ? 2 : 1, back: w.b >= 4};
 }
+// 某個 3 小時格的風對去程是逆、順還是側；2 級以下算風小，不標。和 headwind 用同一組門檻
+function legWind(P, iso, h){
+  const O = DATA.om, G0 = O && O.g; if (P.dir == null || !G0 || !O.start) return "";
+  const G = P.wg && G0[P.wg] && G0[P.wg].d ? G0[P.wg] : G0.tpe; if (!G || !G.w || !G.d) return "";
+  const i = (daysBetween(O.start.slice(0, 10), iso) * 24 + Math.floor(h / 3) * 3 - (Number(O.start.slice(11, 13)) || 0)) / 3, w = G.w[i], d = G.d[i];
+  if (w == null || d == null || bft(w) <= 2) return "";
+  const c = Math.cos((d - P.dir) * Math.PI / 180); return Math.abs(c) < 0.4 ? "側風" : c > 0 ? "去逆" : "去順";
+}
 // 天黑前回來：日落減來回時間（爬山再留半小時，林間比較早暗）；騎車回程逆風 4 級以上多算半小時
 function lastGo(P, iso, mode){
   if (!P.rt) return null; const bike = mode === "bike", [, ss] = sun(iso, ...P.ll), hw = bike ? headwind(P, iso) : null, rt = P.rt + (hw && hw.back ? 0.5 : 0);
@@ -830,9 +838,11 @@ function stripHtml(st, P, iso, d){
   // 今天：雨量站正在下或雷達說 1 小時內會下，現在這格標出來（分數已經照這個扣，格子要對得上）
   const rn = iso === t0.iso ? rainNow(P) : null, cur = rn ? cells.find(c => t0.h >= c.h && t0.h < c.h + 3) : null;
   if (cur) { cur.ic = "rn"; cur.r = /正在下/.test(rn.s) ? "在下" : /剛停/.test(rn.s) ? "剛停" : "推估"; cur.now = true; }
+  if (mode === "bike") for (const c of cells) c.d = c.dk ? "" : legWind(P, iso, c.h);
+  const anyD = cells.some(c => c.d);
   const anyR = cells.some(c => c.r && !c.dk), anyG = cells.some(c => c.g && !c.dk);
-  return `<div class="strip">${cells.map(c => `<div class="${c.dk && !c.now ? "dk" : ""}${c.now ? " nw2" : ""}"><b>${pad(c.h)}</b>${ICO[c.ic]}<span class="r">${c.r}</span><span class="g${c.g ? (c.g >= (mode === "bike" ? 8 : 9) ? " x" : c.g >= (mode === "bike" ? 7 : 8) ? " w" : "") : ""}">${c.g ? c.g + "級" : ""}</span></div>`).join("")}</div>
-<p class="lg">每 3 小時一格${st ? "" : "（模式估）"}・${cur ? `現在：${esc(rn.s)}・` : ""}<span class="r">藍：${rainLab}</span>・<span class="g">灰字：陣風級數</span>（<span class="g w">黃</span>偏大、<span class="g x">紅</span>很大）・淡的是天黑${iso === t0.iso ? "或已過" : ""}${!anyR && !anyG ? "・白天沒雨、風不大" : ""}</p>`;
+  return `<div class="strip">${cells.map(c => `<div class="${c.dk && !c.now ? "dk" : ""}${c.now ? " nw2" : ""}"><b>${pad(c.h)}</b>${ICO[c.ic]}<span class="r">${c.r}</span><span class="g${c.g ? (c.g >= (mode === "bike" ? 8 : 9) ? " x" : c.g >= (mode === "bike" ? 7 : 8) ? " w" : "") : ""}">${c.g ? c.g + "級" : ""}</span>${anyD ? `<span class="d">${c.d || ""}</span>` : ""}</div>`).join("")}</div>
+<p class="lg">每 3 小時一格${st ? "" : "（模式估）"}・${cur ? `現在：${esc(rn.s)}・` : ""}<span class="r">藍：${rainLab}</span>・<span class="g">灰字：陣風級數</span>（<span class="g w">黃</span>偏大、<span class="g x">紅</span>很大）${anyD ? "・去逆、去順：去程逆風、順風" : ""}・淡的是天黑${iso === t0.iso ? "或已過" : ""}${!anyR && !anyG ? "・白天沒雨、風不大" : ""}</p>`;
 }
 function rowHtml(P, iso, best, today){
   const r = score(P, iso, mode), h = `<div class="dn"><b>${wdn(iso)}</b><span>${md(iso)}</span>${iso === today ? "<i>今天</i>" : ""}</div>`;
