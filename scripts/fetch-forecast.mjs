@@ -7,8 +7,12 @@ import {fetchOm, fetchMm} from "./lib/openmeteo.mjs";
 import {fetchWarn, fetchCold} from "./lib/warn.mjs";
 import {boot, loadAll, predict} from "./lib/engine.mjs";
 import {prune} from "./lib/verify.mjs";
+import {staleParts} from "./lib/stale.mjs";
 
 const now = Date.now(), today = taipei(now).iso, problems = [], old = readData("forecast");
+// 每小時的實況會帶 --if-stale 來檢查：GitHub 的排程偶爾整次漏跑，早上那次沒成功就在這裡補抓
+if (process.argv.includes("--if-stale")) { const s = staleParts(old, readData("mm"), today);
+  if (!s.length) { console.log("預報是今天的，不用補抓"); process.exit(0); } console.log(`補抓預報，不是今天的：${s.join("、")}`); }
 const attempt = async (name, f) => { try { return await f(); } catch (e) { problems.push(`${name}：${e.message}`); return null; } };
 const out = {...old, P: {...old.P}};
 

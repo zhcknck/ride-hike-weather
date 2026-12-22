@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
 import {rain, wind, visibility, stations, nextWord, mm, keepRecent} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -76,4 +76,13 @@ test("國家公園檔案下載：單筆物件也要能讀，錯誤訊息不含�
     globalThis.fetch = async () => new Response("no", {status: 404});
     await assert.rejects(cwaFile("F-B0053-041"), e => /404/.test(e.message) && !/SECRET/.test(e.message));
   } finally { globalThis.fetch = real; process.env.CWA_KEY = old ?? ""; }
+});
+test("哪些預報不是今天的", () => {
+  const om = {start: "2026-12-22T00:00"}, G = {...F, om}, mm = {start: "2026-12-22T00:00"};
+  assert.deepEqual(staleParts(G, mm, "2026-12-22"), []);
+  assert.deepEqual(staleParts(G, null, "2026-12-22"), ["三模式雨量"]);
+  assert.deepEqual(staleParts({...G, om: {start: "2026-12-21T00:00"}}, mm, "2026-12-22"), ["Open-Meteo"]);
+  const P = {...F.P, E028: {...F.P.E028, w: {...F.P.E028.w, "日期": "日期 12/21 星期一 12/22 星期二"}}};
+  assert.deepEqual(staleParts({...G, P}, mm, "2026-12-22"), ["E028"]);
+  assert.equal(staleParts(G, mm, "2026-12-23").length, 17);
 });
