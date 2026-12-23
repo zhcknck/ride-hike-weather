@@ -744,7 +744,8 @@ function detailHtml(P, iso, today, cols){
   const rg = (a, b) => a === b ? `${a ?? "–"}` : (a ?? 0) < 0 || (b ?? 0) < 0 ? `${a ?? "–"} 到 ${b ?? "–"}` : `${a ?? "–"}–${b ?? "–"}`;
   const tmp = d.min == null && d.max == null ? "溫度查不到" : `${P.dT ? "山上約 " : ""}${rg(d.min, d.max)}°C・體感 ${rg(d.amin, d.amax)}°`;
   const cz = causes(r, 2).join("、"), go = st && st.txt ? `${st.txt}，降雨 ${st.p}% 以下${wg != null ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
-  const vd = r.lv <= 1 ? go || (cz ? `小問題：${cz}` : "整天都不錯") : r.lv === 2 ? [cz, st && st.txt].filter(Boolean).join("；") : `${cz}${st && st.wet ? "，" + st.wet : ""}`;
+  // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
+  const lg = lastGo(P, iso, mode), vd = r.lv <= 2 && lg && lg.late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : "整天都不錯") : r.lv === 2 ? [cz, st && st.txt].filter(Boolean).join("；") : `${cz}${st && st.wet ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
