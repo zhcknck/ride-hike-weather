@@ -978,33 +978,45 @@ function renderNow(cols){
 }
 const NM = {"6301100": "臺北市士林區", "6301200": "臺北市北投區", "6301000": "臺北市內湖區", "6300400": "臺北市中山區", "6300200": "臺北市信義區", "6300500": "臺北市中正區", "6300600": "臺北市大同區", "6300800": "臺北市文山區", "6300900": "臺北市南港區", "E028": "陽明山遊客中心",
   "6502700": "新北市金山區", "6501000": "新北市淡水區", "6502400": "新北市平溪區", "6502600": "新北市貢寮區", "6502900": "新北市烏來區"};
-document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，排在每天早上 6:47，GitHub 忙的時候會晚幾小時。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。空氣品質（AQI，美國標準，來自 CAMS）和紫外線也是 Open-Meteo 的模式推估。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
-// ---- 今天準嗎：一鍵回饋，存在舊版網頁自己的資料庫（獨立網站沒有資料庫，這一列不會出現），之後對帳一起看 ----
-var FB = {db: null, all: {}, busy: false};
-const fbKey = () => `${tp(nowMs()).iso}-${mode}`;
-function renderFb(){
-  const el = document.getElementById("fb"); if (!FB || !FB.db) { el.hidden = true; return; }
-  const iso = tp(nowMs()).iso, cur = FB.all[fbKey()]; el.hidden = false;
-  el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(!!cur && (cur.ok ? "1" : "0") === b.dataset.ok)));
-  const L = Object.values(FB.all).filter(x => x && x.d && x.mode === mode && x.d <= iso && daysBetween(x.d, iso) <= 14), n = L.filter(x => x.ok).length;
-  document.getElementById("fbS").textContent = (cur ? "記下了，可以改" : "") + (L.length >= 2 ? `${cur ? "・" : ""}最近 2 週你說準 ${n}/${L.length} 次` : "");
+document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，早上 6:47 一次，中午、傍晚氣象署發新的再各抓一次，GitHub 忙的時候會晚幾小時。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。空氣品質（AQI，美國標準，來自 CAMS）和紫外線也是 Open-Meteo 的模式推估。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
+// ---- 出門回來，分數準嗎：好不好騎只有去過的人知道，對帳只對得到雨和風。只存在這台手機，不外傳 ----
+// 比的是早上記下的分數（VERIFY.p），不是現在畫面上的：出門前看到的是那個
+const FB = {}, FBW = {"0": "差不多", "1": "比分數好", "-1": "比分數差"};
+// 存之前也再讀一次：開兩個分頁時才不會互相蓋掉
+function loadFb(){
+  let o = {}; try { o = JSON.parse(localStorage.getItem("rh3fb") || "{}") || {}; } catch (e) {}
+  Object.keys(FB).forEach(k => delete FB[k]);
+  for (const [k, x] of Object.entries(o)) if (/^\d{4}-\d\d-\d\d \w+$/.test(k) && x && typeof x.s === "number" && /^(0|1|-1)$/.test(x.v)) FB[k] = {s: x.s, v: String(x.v)};
 }
-document.querySelectorAll("#fb button").forEach(b => b.onclick = async () => {
-  if (!FB.db || FB.busy) return; const iso = tp(nowMs()).iso, k = fbKey(), ok = b.dataset.ok === "1", prev = FB.all[k];
-  if (prev && prev.ok === ok) return;
-  const ds = days(), c = todayIso(ds) === iso ? bestOf(MAIN(), [iso]) : null, P = curP(), r = score(P, iso, mode);
-  const doc = {d: iso, mode, ok, card: c ? {id: c.P.id, s: c.r.s} : null, pick: r ? {id: P.id, s: r.s} : null, at: new Date().toISOString()};
-  FB.all[k] = doc; FB.busy = true; renderFb();
-  try { await FB.db.doc("feedback/" + k).set(doc); }
-  catch (e) { FB.all[k] = prev; renderFb(); document.getElementById("fbS").textContent = "沒存到，等一下再按一次"; }
-  FB.busy = false;
-});
-if (window.claude && typeof window.claude.use === "function") window.claude.use("db").then(async db => {
-  if (!db) return; FB.db = db; renderFb();
-  try { const q = await Promise.race([db.collection("feedback").get(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 10000))]);
-    q.docs.forEach(x => { FB.all[x.id] = x.data(); }); } catch (e) {}
-  renderFb();
-}).catch(() => {});
+loadFb();
+let fbD = null, fbP = null, fbAll = false;
+const placeOf = id => [...PLACES.bike, ...PLACES.hike].find(p => p.id === id);
+const fbLines = () => Object.keys(FB).sort().reverse().map(k => { const [d, id] = k.split(" "), P = placeOf(id); return P ? `${md(d)} ${shortN(P)} ${FB[k].s} 分：${FBW[FB[k].v]}` : ""; }).filter(Boolean);
+function renderFb(msg = ""){
+  const $ = id => document.getElementById(id), t = tp(nowMs()), rec = (VERIFY && VERIFY.p) || {}, ds = [t.iso, addDay(t.iso, -1)], L = fbLines();
+  // 中午前多半是在講昨天。今天沒記到分數也不自動換成昨天，不然會記錯天
+  if (!ds.includes(fbD)) { fbD = t.h < 12 && rec[ds[1]] ? ds[1] : ds[0]; fbP = null; }
+  const p = rec[fbD] || {}, ids = Object.keys(p).filter(placeOf); if (!ids.includes(fbP)) fbP = null;
+  const cur = fbP && FB[`${fbD} ${fbP}`], b = (k, v, on, x) => `<button type="button" data-${k}="${v}" aria-pressed="${on}">${esc(x)}</button>`, grp = (l, h) => `<div class="chips" role="group" aria-label="${l}">${h}</div>`;
+  const none = !Object.keys(rec).length ? "分數紀錄讀不到，晚點再來。" : fbD !== t.iso ? "昨天早上沒記到分數，這趟沒辦法比。" : t.h < 12 ? "今天的分數還沒記到，晚點再來。" : "今天早上沒記到分數，這趟沒辦法比。";
+  $("fbBody").innerHTML = grp("哪一天", ds.map(d => b("d", d, d === fbD, `${d === t.iso ? "今天" : "昨天"} ${md(d)}`)).join(""))
+    + (!ids.length ? `<p class="s">${none}</p>` : grp("去了哪", ids.map(id => b("p", id, id === fbP, shortN(placeOf(id)))).join(""))
+    + (fbP ? `<p class="v">早上給 ${esc(shortN(placeOf(fbP)))} ${p[fbP][0]} 分，實際去呢？</p>` + grp("實際", ["0", "1", "-1"].map(v => b("v", v, !!cur && cur.v === v, FBW[v])).join("")) : `<p class="s">點你去的那條。只列每天有記分數的，其他路線沒辦法比。</p>`));
+  // 這一行不能跟著重畫，報讀軟體才會念
+  $("fbS").textContent = msg;
+  $("fbLog").innerHTML = L.length ? `<p class="s">記了 ${L.length} 次：${["0", "1", "-1"].map(v => `${FBW[v]} ${Object.values(FB).filter(x => x.v === v).length}`).join("、")}</p><p class="s log">${(fbAll ? L : L.slice(0, 10)).map(esc).join("<br>")}</p><button type="button" class="rm" data-copy="1">複製全部紀錄</button>` : "";
+  document.querySelectorAll("#fb button").forEach(x => x.onclick = async () => {
+    const {d, p: id, v, copy} = x.dataset, k = `${fbD} ${fbP}`; let m = "";
+    if (copy) { try { await navigator.clipboard.writeText(fbLines().join("\n")); m = "複製好了，貼給幫你調分數的人"; } catch (e) { fbAll = true; m = "這個瀏覽器不能自動複製，長按下面的紀錄來複製"; } }
+    else if (d) { fbD = d; fbP = null; } else if (id) fbP = id;
+    else { // 再按一次同一個就是取消
+      loadFb(); if (FB[k] && FB[k].v === v) delete FB[k]; else FB[k] = {s: p[fbP][0], v};
+      const still = [tp(nowMs()).iso, addDay(tp(nowMs()).iso, -1)].includes(fbD); // 放著過了兩天才按：那天的按鈕會收掉
+      try { localStorage.setItem("rh3fb", JSON.stringify(FB)); m = !FB[k] ? "取消了" : still ? "記下了，再按一次可以取消" : "記下了"; } catch (e) { m = "這個瀏覽器不讓網頁存東西，關掉就會不見"; }
+    }
+    const q = Object.entries({...x.dataset}).map(([a, z]) => `[data-${a}="${z}"]`).join(""); renderFb(m); const e = document.querySelector("#fb button" + q); if (e) e.focus({preventScroll: true});
+  });
+}
 render();
 return {PLACES, score, tp, nowMs, bft, verifyRows, addDay, dobj, weeklyStats, sun, daysBetween};
 }

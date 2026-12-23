@@ -89,7 +89,7 @@ main>details{border-top:1px solid var(--line)}main>details[open]{padding-bottom:
 a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;text-decoration:none}
 .rm{width:100%;min-height:44px;margin:4px 0 14px;border-radius:8px;background:var(--btn);font-size:14px;color:var(--mute)}
 .meta.bad{color:var(--y);font-weight:700}main>.meta{border-top:1px solid var(--line);padding-top:12px;margin:0}
-.fb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fb button{font-size:13px;background:var(--soft);border-radius:8px;padding:2px 12px;min-height:28px}.fb button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fb .chips{margin-top:10px}.fb .v{margin-top:18px}.fb .rm{margin-top:12px}.fb .log{line-height:1.8;user-select:text}
 .rules ul{margin:0;padding:0 0 0 20px;font-size:14px}.rules li{margin:8px 0}
 @media (max-width:350px){main{padding-inline:12px}.tbl td:first-child,.tbl tbody th{width:64px}.tbl tbody th{font-size:14px}.vd{font-size:19px}.row{grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:12px}.dt{padding-inline:12px}.dt .hr{width:calc(100% + 24px);margin-inline:-12px}.hr th:first-child{padding-left:8px}}
 </style>
@@ -119,6 +119,12 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <p>乾濕和「等下」是推估。有即時影像的路線，出門前可以點「路線說明・即時影像」再確認。</p>
 </details>
 <details class="more" id="more"><summary>看別條路線、別座山</summary><div class="chips" id="chips" role="group" aria-label="選路線"></div></details>
+<details class="fb" id="fb"><summary>出門回來，分數準嗎？</summary>
+<p class="place">好不好騎只有去過才知道。記幾次就看得出分數偏哪邊；只存在這台手機，不會傳出去。</p>
+<div id="fbBody"></div>
+<p class="s" id="fbS" role="status"></p>
+<div id="fbLog"></div>
+</details>
 <details class="foot rules">
 <summary>分數怎麼算</summary>
 <ul>
@@ -162,7 +168,6 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <div class="src" id="src"></div>
 </details>
 <p class="meta" id="meta"></p>
-<p class="meta fb" id="fb" hidden><span>今天準嗎？</span><button type="button" data-ok="1" aria-pressed="false">準</button><button type="button" data-ok="0" aria-pressed="false">不準</button><span id="fbS"></span></p>
 </main>
 <script src="app.js"></script>
 <script src="loader.js"></script>
