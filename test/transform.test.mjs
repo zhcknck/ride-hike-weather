@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
 import {rain, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -99,6 +99,19 @@ test("空氣品質和紫外線", () => {
   // 半夜的高值不算、只有半天的不算、缺的寫 null
   assert.deepEqual(airDays({time, us_aqi}, uv), {"2026-12-23": [82, 5], "2026-12-24": [82, null], "2026-12-26": [null, 7]});
   assert.deepEqual(airDays(null, uv), {"2026-12-23": [null, 5], "2026-12-26": [null, 7]}); assert.throws(() => airDays(null, null));
+});
+test("空氣和紫外線只抓到一邊：另一邊留舊的，過期的不留", async () => {
+  const real = globalThis.fetch, old = {"2026-12-22": [40, 3], "2026-12-23": [56, 5], "2026-12-24": [52, 2]};
+  const time = [], us_aqi = []; for (let h = 0; h < 24; h++) { time.push(`2026-12-23T${String(h).padStart(2, "0")}:00`); us_aqi.push(80); }
+  const aq = {hourly: {time, us_aqi}}, uv = {daily: {time: ["2026-12-23", "2026-12-24"], uv_index_max: [7, 1]}};
+  const mock = (a, u) => { globalThis.fetch = async url => { const j = String(url).includes("air-quality") ? a : u; return j ? new Response(JSON.stringify(j)) : new Response("no", {status: 404}); }; };
+  try {
+    mock(aq, null); assert.deepEqual(await fetchAir(old), {"2026-12-23": [80, 5], "2026-12-24": [null, 2]});
+    mock(null, uv); assert.deepEqual(await fetchAir(old), {"2026-12-23": [56, 7], "2026-12-24": [52, 1]});
+    mock(null, uv); assert.deepEqual(await fetchAir(undefined), {"2026-12-23": [null, 7], "2026-12-24": [null, 1]});
+    mock(aq, uv); assert.deepEqual(await fetchAir(old), {"2026-12-23": [80, 7], "2026-12-24": [null, 1]});
+    mock(null, null); await assert.rejects(fetchAir(old));
+  } finally { globalThis.fetch = real; }
 });
 test("缺風要說得出原因", () => {
   const now = Date.parse("2026-12-22T11:00:00+08:00"), st = (t, v) => ({ObsTime: {DateTime: `2026-12-22T${t}:00+08:00`}, WeatherElement: {WindSpeed: v}});

@@ -33,10 +33,18 @@ export function airDays(aq, uv){
   if (!Object.keys(d).length) throw new Error("Open-Meteo：沒有空氣品質和紫外線");
   return d;
 }
-export async function fetchAir(){
+// 兩邊只抓到一邊時，沒抓到的那邊（0 空氣、1 紫外線）照日期補回舊的，不能用空的蓋掉
+export function keepSide(d, old, i){
+  const from = Object.keys(d).sort()[0];
+  for (const [k, v] of Object.entries(old || {})) if (k >= from && v[i] != null) { d[k] = d[k] || [null, null]; d[k][i] ??= v[i]; }
+  return d;
+}
+export async function fetchAir(old){
   const at = `latitude=${GRID.tpe[0]}&longitude=${GRID.tpe[1]}&timezone=Asia%2FTaipei&forecast_days=7`, ok = r => r.status === "fulfilled" ? r.value : null;
   const [a, u] = await Promise.allSettled([getJson(`https://air-quality-api.open-meteo.com/v1/air-quality?${at}&hourly=us_aqi`), getJson(`${API}${at}&daily=uv_index_max`)]);
-  return airDays((ok(a) || {}).hourly, (ok(u) || {}).daily);
+  const d = airDays((ok(a) || {}).hourly, (ok(u) || {}).daily);
+  [a, u].forEach((r, i) => { if (r.status === "rejected") { console.log(`${["空氣品質", "紫外線"][i]}沒抓到，留舊的：${r.reason.message}`); keepSide(d, old, i); } });
+  return d;
 }
 // 每格是「前 1 小時」的雨量：11:00 那格＝10–11 時。接下來 60 分鐘會跨兩格，重疊不到 10 分鐘的不算
 export function nextKeys(ms){

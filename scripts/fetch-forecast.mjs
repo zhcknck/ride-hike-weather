@@ -37,7 +37,7 @@ if (wind || cold) out.warn = [...new Set([...(cold || []), ...(wind || [])])].jo
 
 const om = await attempt("Open-Meteo", fetchOm); if (om) out.om = om;
 // 空氣和紫外線只是顯示，抓不到留舊的（照日期存，不會拿錯天），不讓 workflow 變紅
-const air = await fetchAir().catch(e => { console.log(`空氣品質：${e.message}`); return null; }); if (air) out.air = air;
+const air = await fetchAir(old.air).catch(e => { console.log(`空氣品質：${e.message}`); return null; }); if (air) out.air = air;
 const mm = await attempt("三模式雨量", fetchMm); if (mm) writeData("mm", mm);
 
 const missing = ALL_IDS.filter(id => !out.P[id]); if (missing.length) throw new Error(`少了地點：${missing}`);
