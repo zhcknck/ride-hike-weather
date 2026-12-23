@@ -984,7 +984,8 @@ document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家
 const FB = {}, FBW = {"0": "差不多", "1": "比分數好", "-1": "比分數差"};
 // 存之前也再讀一次：開兩個分頁時才不會互相蓋掉
 function loadFb(){
-  let o = {}; try { o = JSON.parse(localStorage.getItem("rh3fb") || "{}") || {}; } catch (e) {}
+  let s, o = {}; try { s = localStorage.getItem("rh3fb"); } catch (e) { return; } // 不讓讀的瀏覽器：留著這次開頁記的
+  try { o = JSON.parse(s || "{}") || {}; } catch (e) {}
   Object.keys(FB).forEach(k => delete FB[k]);
   for (const [k, x] of Object.entries(o)) if (/^\d{4}-\d\d-\d\d \w+$/.test(k) && x && typeof x.s === "number" && /^(0|1|-1)$/.test(x.v)) FB[k] = {s: x.s, v: String(x.v)};
 }
@@ -1010,7 +1011,8 @@ function renderFb(msg = ""){
     if (copy) { try { await navigator.clipboard.writeText(fbLines().join("\n")); m = "複製好了，貼給幫你調分數的人"; } catch (e) { fbAll = true; m = "這個瀏覽器不能自動複製，長按下面的紀錄來複製"; } }
     else if (d) { fbD = d; fbP = null; } else if (id) fbP = id;
     else { // 再按一次同一個就是取消
-      loadFb(); if (FB[k] && FB[k].v === v) delete FB[k]; else FB[k] = {s: p[fbP][0], v};
+      const off = x.getAttribute("aria-pressed") === "true"; // 照按下當時看到的決定，別的分頁剛存的不算
+      loadFb(); if (off) delete FB[k]; else FB[k] = {s: p[fbP][0], v};
       const still = [tp(nowMs()).iso, addDay(tp(nowMs()).iso, -1)].includes(fbD); // 放著過了兩天才按：那天的按鈕會收掉
       try { localStorage.setItem("rh3fb", JSON.stringify(FB)); m = !FB[k] ? "取消了" : still ? "記下了，再按一次可以取消" : "記下了"; } catch (e) { m = "這個瀏覽器不讓網頁存東西，關掉就會不見"; }
     }

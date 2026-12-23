@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>騎車爬山天氣工具</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#141414">
@@ -96,6 +96,7 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 </head>
 <body>
 <p class="stale" id="stale" hidden></p>
+<p class="stale" id="off" hidden>現在沒網路或訊號很弱，這是上次看到的內容。<a href="./">再抓一次</a></p>
 <main>
 <section id="head"></section>
 <p class="warn" id="warn" hidden></p>

@@ -28,6 +28,7 @@ jobs:
           node-version: 22
       - run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
       - run: PW_DIR="$RUNNER_TEMP/pw" node test/screen.mjs
+      - run: PW_DIR="$RUNNER_TEMP/pw" node test/offline.mjs
   deploy:
     needs: screen
     if: ${{ !cancelled() && (needs.screen.result == 'success' || needs.screen.result == 'skipped') }}
@@ -51,7 +52,7 @@ jobs:
       # 不過就停在這裡，網站留在上一個好的版本，GitHub 會寄信
       - run: node --test test/transform.test.mjs && node test/site.mjs
       # 只上傳網頁要用的檔案
-      - run: mkdir _site && cp -r index.html app.js loader.js manifest.json robots.txt icons fonts data _site/
+      - run: mkdir _site && cp -r index.html app.js loader.js sw.js manifest.json robots.txt icons fonts data _site/
       # 程式檔名後面加內容代號：版面和程式一起換，瀏覽器不會拿新版面配到暫存的舊程式
       - run: |
           for f in app loader; do sed -i "s/src=\"$f\.js\"/src=\"$f.js?v=$(sha1sum $f.js | cut -c1-10)\"/" _site/index.html; done

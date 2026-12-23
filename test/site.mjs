@@ -11,6 +11,7 @@ const attempt = (name, f) => { try { return f(); } catch (e) { bad.push(`${name}
 const urls = (s, dir) => [...s.matchAll(/url\(["']?([^"')]+)/g)].map(m => dir + m[1]), html = read("index.html"), man = json("manifest.json");
 const css = has("fonts/fonts.css") ? urls(read("fonts/fonts.css"), "fonts/") : [];
 const refs = new Set([...html.matchAll(/(?:src|href)="([^"#?]+)"/g)].map(m => m[1]).concat(urls(html, ""), css, ((man && man.icons) || []).map(i => i.src)).filter(r => !/(^|\/)(https?:|data:)|^\.?\/?$/.test(r)));
+refs.add("sw.js"); // loader.js 註冊的，頁面裡沒有連結
 for (const f of refs) ok(has(f), `少了檔案 ${f}`);
 
 // 每條路線五天內至少三天算得出分數
@@ -29,7 +30,7 @@ if (D.DATA) { const P = D.DATA.P || {}, miss = ALL_IDS.filter(id => !(P[id] && P
     each(X, (p, mode) => { if (days(X, X.addDay(iso(D.DATA), -7), 15).some(d => good(X.score(p, d, mode)))) k++; }); ok(k > 0, "沒有任何路線算得出分數"); }); }
 
 // 授權碼不能跟著網頁出去
-for (const f of ["index.html", "app.js", "loader.js", "manifest.json", ...fs.readdirSync(path.join(ROOT, "data")).map(x => "data/" + x)]) ok(!/CWA-[0-9A-F]{8}-|Authorization=/i.test(read(f)), `${f} 裡有像授權碼的字串`);
+for (const f of ["index.html", "app.js", "loader.js", "sw.js", "manifest.json", ...fs.readdirSync(path.join(ROOT, "data")).map(x => "data/" + x)]) ok(!/CWA-[0-9A-F]{8}-|Authorization=/i.test(read(f)), `${f} 裡有像授權碼的字串`);
 
 for (const m of bad) console.log(process.env.GITHUB_ACTIONS ? `::error::${m}` : m);
 console.log(`上線檢查：路線 ${n} 條、檔案 ${refs.size} 個，問題 ${bad.length} 件`); process.exit(bad.length ? 1 : 0);

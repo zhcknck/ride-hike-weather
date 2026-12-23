@@ -4,6 +4,7 @@
     try {
       const r = await fetch(`data/${name}.json`, {cache: "no-cache"});
       if (!r.ok) throw new Error(`${name} ${r.status}`);
+      if (r.headers.get("x-old")) document.getElementById("off").hidden = false;
       return await r.json();
     } catch (e) { if (need) throw e; return null; }
   };
@@ -13,4 +14,7 @@
   Promise.all([get("forecast", true), get("mm"), get("now"), get("tune", true), get("verify")])
     .then(([DATA, MM, NOW, TUNE, VERIFY]) => bootWeather({DATA, MM, NOW, TUNE, VERIFY: VERIFY || {p: {}, o: {}, w: {}}}))
     .catch(e => { const s = document.getElementById("stale"); s.hidden = false; s.textContent = "預報資料讀不到，請檢查網路後重新整理。"; console.error(e); });
+  // 沒訊號時顯示上次那份（sw.js）。不支援或被關掉就跟以前一樣
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  addEventListener("online", () => { if (!document.getElementById("off").hidden) location.reload(); });
 })();
