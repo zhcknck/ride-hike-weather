@@ -693,8 +693,9 @@ function headHtml(cols){
   return `<p class="k">${lab}</p>${["bike", "hike"].map(m => `<p class="vd"><b>${m === "bike" ? "騎車" : "爬山"}</b><span>${esc(verdict(m, D2))}</span></p>`).join("")}${w ? `<p class="hy">還早，分數可能上下 ${w} 分，${again()}再看會比較準</p>` : ""}`;
 }
 // 表格列：騎車主路線；爬山只列第一天和週末各自最好的山＋七星山、大屯山。自己從「其他路線」點的那條排在最後
-function rowsOf(m, cols){
-  const L = mainOf(m), get = id => PLACES[m].find(p => p.id === id), mine = get(pick[m]);
+const HOME = {bike: "gd", hike: "qx"};
+function rowsOf(m, cols, own = true){
+  const L = mainOf(m), get = id => PLACES[m].find(p => p.id === id), mine = own && get(pick[m]);
   const base = m === "bike" ? L : [...[cols[0], ...goalDays(cols[0])].map(D => (topOf(m, L, D) || {}).P), get("qx"), get("dt")];
   return [...new Set([...base, mine].filter(Boolean))];
 }
@@ -734,7 +735,7 @@ function stripHtml(st, P, iso, d){
 <p class="lg">${[cur ? `現在${esc(rn.s)}` : "", anyR ? `<span class="r">藍字</span>是${rainLab}` : "", anyG ? "幾級是陣風" : "", anyD ? "去逆、去順是去程逆風、順風" : "", `淡的是天黑${iso === t0.iso ? "或已過" : ""}`, st ? "" : "用模式估的"].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・")}</p>`;
 }
 // 選到的那一格：先講能不能去、幾點去，再放時段和風向；怎麼扣分的收起來
-function detailHtml(P, iso, today){
+function detailHtml(P, iso, today, cols){
   const r = score(P, iso, mode), k = `<p class="k">${iso === today ? "今天 " : iso === addDay(today, 1) ? "明天 " : ""}${md(iso)} ${wdn(iso)}</p>`;
   if (!r) return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div></div><p class="v">這天的預報查不到</p>`;
   const d = r.d, st = steady(P, iso, mode), [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), T = tags(P, r, mode, iso), air = (airOf(iso) || {t: []}).t;
@@ -757,7 +758,8 @@ ${T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</
 <details class="how"><summary>為什麼是 ${r.s} 分</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : "其他時段會下雨"}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
 <p class="sub">日出 ${hm(sr)}・日落 ${hm(ss)}・平均風 ${d.wind ?? "–"} 級・晚上${esc(d.wxN || "查不到")}。${air.length ? esc(air.join("・")) + "。" : ""}${P.dT ? `溫度已換算成山上：比預報點高，冷 ${-P.dT}°C。` : ""}${d.mm != null ? `模式估出門時段（${OUT[mode].join("–")} 時）雨量約 ${d.mm} mm。` : ""}晚上降雨${d.popN == null ? "查不到" : ` ${d.popN}%`}。${d.conf ? `三個模式比對：${esc(d.conf.txt)}，把握度${d.conf.lv}${d.conf.lv !== "高" ? "，所以「可能」的範圍放寬" : ""}。` : ""}${st && st.part ? esc(st.part) : ""}${!st ? "氣象署這天沒有逐三小時預報，時段用模式估的雨量和陣風。" : ""}</p>
-</details>`;
+</details>${rowsOf(mode, cols, false).includes(P) ? "" : `
+<button type="button" class="rm" id="rm">把${esc(shortN(P))}從表格拿掉</button>`}`;
 }
 function render(){
   const $ = id => document.getElementById(id), ds = days(), today = tp(nowMs()).iso, base = todayIso(ds), cols = base ? ds.filter(x => x >= base).slice(0, colN(base)) : [];
@@ -766,7 +768,7 @@ function render(){
   const P = curP();
   $("head").innerHTML = headHtml(cols);
   $("tbl").innerHTML = cols.length ? tableHtml(cols) : ""; $("tbl").hidden = !cols.length;
-  $("dt").innerHTML = cols.length ? detailHtml(P, sel.d, today) : ""; $("dt").hidden = !cols.length;
+  $("dt").innerHTML = cols.length ? detailHtml(P, sel.d, today, cols) : ""; $("dt").hidden = !cols.length;
   // 平日先看週末，現在雨況放下面；六日當天要出門，雨況提到表格前面
   (isWkd(today) && cols[0] === today ? $("head") : $("info")).after($("now"));
   const age = ASOF ? (nowMs() - ASOF.ms) / 36e5 : 99, mt = $("meta"), t = ASOF ? DATA.time.replace(/\s*\(.\)\s*/, " ") : "查不到";
@@ -788,12 +790,13 @@ function render(){
   $("tuneLi").innerHTML = `<b>每週調整：</b>每週日晚上比對週間看到的週末預報和週末實測，偏差明確才小幅調。現在：騎車降雨每 1% 扣 ${(+TUNE.rkBike).toFixed(1)} 分、爬山 ${(+TUNE.rkHike).toFixed(1)} 分；降雨機率查不到時雨的扣分 ×${(+TUNE.nopScale).toFixed(1)}，陣風扣分 ×${(+TUNE.gScale).toFixed(1)}。${TUNE.note ? esc("最近一次：" + TUNE.note) : "還沒調過。"}`;
   const wn = $("warn"); wn.textContent = DATA.warn ? `${t.split(" ")[0]} 氣象署特報：${DATA.warn}` : ""; wn.hidden = !DATA.warn || age > 30;
   const cm = $("cams"); cm.hidden = !P.cams;
-  cm.innerHTML = P.cams ? `即時影像：${P.cams.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}${P.camNote ? esc(P.camNote) : ""}` : "";
-  renderNow();
+  cm.innerHTML = P.cams ? `${P.cams.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}${P.camNote ? esc(P.camNote) : ""}` : "";
+  renderNow(cols);
+  const rm = $("rm"); if (rm) rm.onclick = () => { pick[mode] = HOME[mode]; sel = null; save(); render(); scrollTo(0, 0); };
   // 重畫後焦點留在剛點的那格；螢幕矮、細節在畫面外時才捲過去
   document.querySelectorAll("#tbl .c").forEach(c => c.onclick = () => { mode = c.dataset.m; sel = {m: mode, p: c.dataset.p, d: c.dataset.d}; save(); render();
     const on = document.querySelector('#tbl .c[aria-pressed="true"]'), dt = $("dt"); if (on) on.focus({preventScroll: true}); if (dt.getBoundingClientRect().top > innerHeight - 200) dt.scrollIntoView({behavior: "smooth", block: "start"}); });
-  document.querySelectorAll("#chips button").forEach(x => x.onclick = () => { mode = x.dataset.m; pick[mode] = x.dataset.id; sel = {m: mode, p: x.dataset.id, d: sel ? sel.d : cols[0]}; save(); render(); $("dt").scrollIntoView({behavior: "smooth", block: "start"}); });
+  document.querySelectorAll("#chips button").forEach(x => x.onclick = () => { mode = x.dataset.m; pick[mode] = x.dataset.id; sel = {m: mode, p: x.dataset.id, d: sel ? sel.d : cols[0]}; save(); $("more").open = false; render(); $("dt").scrollIntoView({behavior: "smooth", block: "start"}); });
 }
 // 氣象站實測風（NOW.wd，可有可無）：路線附近幾站取最大
 function windNow(P){
@@ -826,7 +829,7 @@ function nowLine(P){
 <span class="k">風</span><span class="v ${wl.c}">${wl.t}</span><span class="s">氣象站：${esc(wl.n)} ${esc(NOW.wd.at)}</span>` : ""}${fg ? `
 <span class="k">霧</span><span class="v ${fg.fog ? "r1" : "r0"}">${fg.fog ? "有霧" : "沒霧"}</span><span class="s">${esc(fg.fog ? fg.txt : (NOW.vis && NOW.vis.at ? "能見度 " : "鏡頭 ") + fg.seen.join("、") + " " + fg.at)}</span>` : ""}</li>`, wl, fg};
 }
-function renderNow(){
+function renderNow(cols){
   const box = document.getElementById("now"); box.hidden = !nowOk(); if (!nowOk()) return;
   const tm = document.getElementById("nowTm"), ob = new Date(NOW.obs);
   const mins = Math.round((nowMs() - ob.getTime()) / 6e4);
@@ -880,7 +883,9 @@ function renderNow(){
   else if (windy.length) sm.innerHTML += "・" + byGrp(windy, (nm, L) => { const top = L.reduce((a, b) => (b[1].wl.g ?? b[1].wl.w) > (a[1].wl.g ?? a[1].wl.w) ? b : a)[1].wl;
     return G(L.some(([, x]) => x.wl.c === "r3") ? "r3" : "r1", `${nm}${top.g != null ? "陣風 " + top.g : "風 " + top.w} 級`); });
   // 不自動展開：摘要那行已經說了重點，展開會把今天的卡片擠到下面
-  document.getElementById("nowList").innerHTML = Ls.map(([, x]) => x.html).join("");
+  // 只列表格裡有的那幾條；過了 3 小時就不列，免得綠字「沒下」被當成現在
+  const show = cols && cols.length ? rowsOf(mode, cols) : MAIN();
+  document.getElementById("nowList").innerHTML = mins > 180 ? "" : show.map(P => nowLine(P).html).join("");
 }
 const NM = {"6301100": "臺北市士林區", "6301200": "臺北市北投區", "6301000": "臺北市內湖區", "6300400": "臺北市中山區", "6300200": "臺北市信義區", "6300500": "臺北市中正區", "6300600": "臺北市大同區", "6300800": "臺北市文山區", "6300900": "臺北市南港區", "E028": "陽明山遊客中心",
   "6502700": "新北市金山區", "6501000": "新北市淡水區", "6502400": "新北市平溪區", "6502600": "新北市貢寮區", "6502900": "新北市烏來區"};

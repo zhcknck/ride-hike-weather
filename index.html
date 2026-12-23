@@ -7,24 +7,20 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#141414">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="騎車爬山">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-/* 一句結論、一張表、一格細節。顏色只給分數用，其他都是黑白灰，掃一眼先看到綠的 */
-:root{color-scheme:light;--bg:#faf9f7;--soft:#f0eeea;--line:#dedbd4;--ink:#1b1b1a;--mute:#66625b;
---c0:#1f7d55;--i0:#fff;--c1:#a5d9bf;--i1:#0f2b1f;--c2:#f7dd8b;--i2:#3b2c00;--c3:#ebe8e3;--i3:#625e57;
---g:#1c7049;--y:#8a5a00;--r:#b0352d;--acc:#1668a0;--sun:#e39a12;--cloud:#97a09d}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141414;--soft:#232323;--line:#383838;--ink:#f0efed;--mute:#a9a6a0;
+/* 一句結論、一張表、一格細節。顏色只給分數用，其他都是黑白灰，掃一眼先看到綠的。使用者要固定深色，不跟手機設定 */
+:root{color-scheme:dark;--bg:#141414;--soft:#232323;--line:#383838;--ink:#f0efed;--mute:#a9a6a0;
 --c0:#3fb27f;--i0:#06170f;--c1:#1e5940;--i1:#e4f5ec;--c2:#75591a;--i2:#fff1c9;--c3:#262626;--i3:#a19e98;
---g:#6fd0a0;--y:#efc05a;--r:#f28b82;--acc:#7cc4f0;--sun:#f0bd55;--cloud:#a9b0ae}}
+--g:#6fd0a0;--y:#efc05a;--r:#f28b82;--acc:#7cc4f0;--sun:#f0bd55;--cloud:#a9b0ae}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;text-wrap:pretty}
 main{max-width:560px;margin:0 auto;padding:22px 16px 56px}
@@ -83,7 +79,8 @@ main>details{border-top:1px solid var(--line)}main>details[open]{padding-bottom:
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font-size:15px;font-weight:700;background:var(--soft);border-radius:8px;padding:0 14px;min-height:44px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chips .gh{flex-basis:100%;font-size:13px;color:var(--mute);margin-top:8px}.chips .gh:first-child{margin:0}
 .place,.cams,.src,.note,.meta{font-size:13px;color:var(--mute);margin-top:8px}.place{font-size:14px;margin:0}
-a{color:var(--acc)}.cams a{font-weight:700;text-decoration:none;margin-right:12px;display:inline-block;padding:13px 0}
+a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;text-decoration:none}
+.rm{width:100%;min-height:44px;margin:4px 0 14px;border-radius:8px;background:var(--soft);font-size:14px;color:var(--mute)}
 .meta.bad{color:var(--y);font-weight:700}main>.meta{border-top:1px solid var(--line);padding-top:12px;margin:0}
 .fb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fb button{font-size:13px;background:var(--soft);border-radius:8px;padding:2px 12px;min-height:28px}.fb button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .rules ul{margin:0;padding:0 0 0 20px;font-size:14px}.rules li{margin:8px 0}
@@ -113,7 +110,7 @@ a{color:var(--acc)}.cams a{font-weight:700;text-decoration:none;margin-right:12p
 <summary>分數怎麼算</summary>
 <ul>
 <li><b>起點 100 分</b>，只看白天（6–18 時）。85 以上很適合、70–84 可以去、50–69 勉強（看時段）、20–49 不建議、19 以下別去。</li>
-<li><b>兩條主路線：</b>士林→關渡看士林區＋北投區，士林→內湖看士林區＋中山區＋內湖區；降雨機率、風、陣風都取幾區裡最高的。其他路線可以從「看別條路線、別座山」點，會加到表格裡，但不算進最上面的結論。</li>
+<li><b>兩條主路線：</b>士林→關渡看士林區＋北投區，士林→內湖看士林區＋中山區＋內湖區；降雨機率、風、陣風都取幾區裡最高的。其他路線可以從「看別條路線、別座山」點，會加到表格最後一列（一次一條，細節下面可以拿掉），但不算進最上面的結論。</li>
 <li><b>降雨機率：</b>優先用逐三小時表（今天只看還沒過的時段）。10% 以下不扣；自行車扣「（機率 − 10）× 1.5」（後輪磨平），爬山扣「（機率 − 10）× 1.1」。陽明山上山取士林和陽明山較高的。</li>
 <li><b>降雨機率查不到</b>（一週預報第四天起）：只看出門時段（騎車 7–17 時、爬山 7–16 時）模式估的雨量，晚上和半夜的雨不扣。2 mm 以上「可能下雨」自行車扣 60、爬山扣 35；0.3–2 mm「可能有短暫雨」扣 40／20；幾乎沒雨但氣象署寫有雨（多半下在晚上）「可能有零星雨」扣 25–30／10–15；都沒雨扣 20／5（預報有「晴」扣 10／0）。抓不到模式雨量才照氣象署的字扣。這種天最高只給 84 分。</li>
 <li><b>路面濕（自行車）：</b>前一晚降雨機率 ≥ 50%、前一晚模式雨量 1 mm 以上，或今天雨量站 3 小時內有雨（推估路面還濕），扣 25；白天乾（降雨 ≤20% 或模式估白天沒雨）就是「早上路濕、10 點後會乾」，扣 15。</li>
