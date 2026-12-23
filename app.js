@@ -152,8 +152,10 @@ function legWind(P, iso, h){
   const c = Math.cos((d - P.dir) * Math.PI / 180); return Math.abs(c) < 0.4 ? "側風" : c > 0 ? "去逆" : "去順";
 }
 // 天黑前回來：日落減來回時間（爬山再留半小時，林間比較早暗）；騎車回程逆風 4 級以上多算半小時
+// 來回幾小時：每個人快慢不同，可以在頁面上自己調（存在手機裡），只影響最晚出發，不影響分數
+const rtOf = P => myRt[P.id] ?? P.rt;
 function lastGo(P, iso, mode){
-  if (!P.rt) return null; const bike = mode === "bike", [, ss] = sun(iso, ...P.ll), hw = bike ? headwind(P, iso) : null, rt = P.rt + (hw && hw.back ? 0.5 : 0);
+  if (!P.rt) return null; const bike = mode === "bike", [, ss] = sun(iso, ...P.ll), hw = bike ? headwind(P, iso) : null, rt = rtOf(P) + (hw && hw.back ? 0.5 : 0);
   const t = Math.floor((ss - rt - (bike ? 0 : 0.5)) * 6) / 6, t0 = tp(nowMs()), hrs = x => (x % 1 ? x.toFixed(1) : String(x)) + " 小時";
   return {t, hm: hm(t), late: iso === t0.iso && t0.h > t,
     txt: bike ? `天黑前騎回士林：最晚 ${hm(t)} 出發（來回約 ${hrs(rt)}${hw && hw.back ? "，回程逆風多算半小時" : ""}）` : `天黑前下山：最晚 ${hm(t)} 從登山口出發（來回約 ${hrs(rt)}，日落前留半小時）`};
@@ -189,11 +191,13 @@ function adHtml(P, iso, d, words){
   else if (!bike) { const v = viewOf(P, iso, words); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
   const g = lastGo(P, iso, mode);
   if (g) L.push(["出發", g.late ? `今天已過最晚出發時間 ${g.hm}，現在出發會摸黑${bike ? "騎回來" : "下山"}` : g.txt, g.late ? "bd" : ""]);
-  return L.length ? `<ul class="ad">${L.map(([k, t, c]) => `<li><b>${k}</b><span${c ? ` class="${c}"` : ""}>${esc(t).replace(/來回約 [\d.]+ 小時/, '<span class="nw">$&</span>')}</span></li>`).join("")}</ul>` : "";
+  const rt = P.rt ? rtOf(P) : null, my = rt != null && rt !== P.rt;
+  return L.length ? `<ul class="ad">${L.map(([k, t, c]) => `<li><b>${k}</b><span${c ? ` class="${c}"` : ""}>${esc(t).replace(/來回約 [\d.]+ 小時/, '<span class="nw">$&</span>')}</span></li>`).join("")}${rt != null ? `<li class="pace"><b>來回</b><span><button type="button" data-rt="-0.5" aria-label="來回少半小時"${rt <= 0.5 ? " disabled" : ""}>−</button><i>${rt} 小時</i><button type="button" data-rt="0.5" aria-label="來回多半小時"${rt >= 8 ? " disabled" : ""}>＋</button><small>${my ? `原本 ${P.rt}` : "可以調"}</small></span></li>` : ""}</ul>` : "";
 }
 
 // ---- 路線 ----
 const CWA = id => /^E/.test(id) ? `https://www.cwa.gov.tw/V8/C/L/NatPark/NatPark.html?PID=${id}` : `https://www.cwa.gov.tw/V8/C/W/Town/Town.html?TID=${id}`;
+const RADAR = "https://www.cwa.gov.tw/V8/C/W/OBS_Radar.html";
 const YT = "https://www.youtube.com/channel/UCmfrcmj5PIsAZILkAIDjiLQ/streams", WRA = "https://fhy.wra.gov.tw/fhyv2/monitor/cctvTable";
 const PLACES = {
   bike: [
@@ -609,9 +613,10 @@ function steady(P, iso, mode){
 }
 
 // ---- 畫面 ----
+const myRt = {};
 let mode = "bike", pick = {bike: "gd", hike: "qx"};
-try { const s = JSON.parse(localStorage.getItem("rh3") || "{}"); if (s.mode) mode = s.mode; Object.assign(pick, s.pick || {}); } catch (e) {}
-const save = () => { try { localStorage.setItem("rh3", JSON.stringify({mode, pick})); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem("rh3") || "{}"); if (s.mode) mode = s.mode; Object.assign(pick, s.pick || {}); for (const [k, v] of Object.entries(s.rt || {})) if (typeof v === "number" && v >= 0.5 && v <= 8) myRt[k] = v; } catch (e) {}
+const save = () => { try { localStorage.setItem("rh3", JSON.stringify({mode, pick, rt: myRt})); } catch (e) {} };
 // 表格裡選到的那格；重新打開不記，一律從第一天最好的那條開始
 let sel = null;
 const curP = () => PLACES[mode].find(p => p.id === (sel && sel.m === mode ? sel.p : pick[mode])) || PLACES[mode][0];
@@ -719,9 +724,9 @@ function headHtml(cols){
 // 表格列：騎車主路線；爬山只列第一天和週末各自最好的山＋七星山、大屯山。自己從「其他路線」點的那條排在最後
 const HOME = {bike: "gd", hike: "qx"};
 function rowsOf(m, cols, own = true){
-  const L = mainOf(m), get = id => PLACES[m].find(p => p.id === id), mine = own && get(pick[m]);
+  const L = mainOf(m), get = id => PLACES[m].find(p => p.id === id), mine = own && get(pick[m]), cur = own && sel && sel.m === m && get(sel.p); // 正在看的那條一定留著，調來回時間時才不會從表格消失
   const base = m === "bike" ? L : [...[cols[0], ...goalDays(cols[0])].map(D => (topOf(m, L, D) || {}).P), get("qx"), get("dt")];
-  return [...new Set([...base, mine].filter(Boolean))];
+  return [...new Set([...base, cur, mine].filter(Boolean))];
 }
 function tableHtml(cols){
   const t0 = tp(nowMs()).iso, cell = (m, P, D) => { const r = score(P, D, m), late = r && tooLate(P, D, m), on = sel.m === m && sel.p === P.id && sel.d === D;
@@ -801,17 +806,18 @@ function detailHtml(P, iso, today, cols){
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
-  return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span></p></div>
+  return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>
 <p class="v">${esc(vd)}</p>
 <p class="s">${[r.lv <= 1 && go && cz ? cz : "", d.wx, tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
-${stripHtml(C)}
+${stripHtml(C)}${iso === today && r.lv <= 2 && !late ? `
+<p class="cams"><a href="${RADAR}" target="_blank" rel="noopener noreferrer">出門前看雨雲雷達 ↗</a></p>` : ""}
 ${r.lv <= 2 ? adHtml(P, iso, d, words) : ""}
 ${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
 <details class="how"><summary>為什麼是 ${r.s} 分</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : capWord(r)}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
 <p class="sub">日出 ${hm(sr)}・日落 ${hm(ss)}・平均風 ${d.wind ?? "–"} 級・晚上${esc(d.wxN || "查不到")}。${air.length ? esc(air.join("・")) + "。" : ""}${P.dT ? `溫度已換算成山上：比預報點高，冷 ${-P.dT}°C。` : ""}${d.mm != null ? `模式估出門時段（${OUT[mode].join("–")} 時）雨量約 ${d.mm} mm。` : ""}晚上降雨${d.popN == null ? "查不到" : ` ${d.popN}%`}。${d.conf ? `三個模式比對：${esc(d.conf.txt)}，把握度${d.conf.lv}${d.conf.lv !== "高" ? "，所以「可能」的範圍放寬" : ""}。` : ""}${st && st.part ? esc(st.part) : ""}${!st ? "氣象署這天沒有逐三小時預報，時段用模式估的雨量和陣風。" : ""}</p>
-</details>${rowsOf(mode, cols, false).includes(P) ? "" : `
+</details>${P.id !== pick[mode] || rowsOf(mode, cols, false).includes(P) ? "" : `
 <button type="button" class="rm" id="rm">把${esc(shortN(P))}從表格拿掉</button>`}`;
 }
 function render(){
@@ -849,6 +855,8 @@ function render(){
   // 重畫後焦點留在剛點的那格；螢幕矮、細節在畫面外時才捲過去
   document.querySelectorAll("#tbl .c").forEach(c => c.onclick = () => { mode = c.dataset.m; sel = {m: mode, p: c.dataset.p, d: c.dataset.d}; save(); render();
     const on = document.querySelector('#tbl .c[aria-pressed="true"]'), dt = $("dt"); if (on) on.focus({preventScroll: true}); if (dt.getBoundingClientRect().top > innerHeight - 200) dt.scrollIntoView({behavior: "smooth", block: "start"}); });
+  document.querySelectorAll("#dt [data-rt]").forEach(b => b.onclick = () => { const P = curP(), v = Math.min(8, Math.max(0.5, rtOf(P) + +b.dataset.rt)), k = b.dataset.rt;
+    if (v === P.rt) delete myRt[P.id]; else myRt[P.id] = v; save(); render(); const n = document.querySelector(`#dt [data-rt="${k}"]`); if (n) n.focus({preventScroll: true}); });
   document.querySelectorAll("#chips button").forEach(x => x.onclick = () => { mode = x.dataset.m; pick[mode] = x.dataset.id; sel = {m: mode, p: x.dataset.id, d: sel ? sel.d : cols[0]}; save(); $("more").open = false; render(); $("dt").scrollIntoView({behavior: "smooth", block: "start"}); });
 }
 // 氣象站實測風（NOW.wd，可有可無）：路線附近幾站取最大

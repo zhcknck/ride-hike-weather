@@ -47,7 +47,7 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 /* 選到的那格 */
 .dt{margin-top:22px;border-top:2px solid var(--ink);padding-top:14px;scroll-margin-top:8px}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:12px}.dh h2{font-size:22px;font-weight:800;line-height:1.3;margin:0}
-.sc{flex:none;display:flex;align-items:baseline;gap:6px;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700}.sc b{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.sc{flex:none;display:flex;align-items:baseline;gap:8px;border-radius:8px;padding:8px 12px;font-size:19px;font-weight:800;line-height:1.2}.sc b{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
 .v{font-size:17px;font-weight:700;margin-top:10px;line-height:1.45}.s{font-size:14px;color:var(--mute);margin-top:4px}.s.wn,.note.t{color:var(--y)}
 .hr{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
 .hr th,.hr td{padding:6px 0;text-align:center;font-weight:700;white-space:nowrap}.hr th:first-child{width:3em;text-align:left;font-size:13px;font-weight:400;color:var(--mute)}.hr thead th{font-size:13px;font-weight:400;color:var(--mute)}
@@ -57,6 +57,7 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 .ad{margin:12px 0 0;padding:0;list-style:none;font-size:15px}.ad li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;padding:3px 0;align-items:baseline}.ad b{font-size:13px;font-weight:400;color:var(--mute)}
 .ad .gd{color:var(--g)}.ad .wn{color:var(--y)}.ad .bd{color:var(--r)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tags span{font-size:13px;background:var(--soft);border-radius:6px;padding:4px 10px}
+.pace span{display:flex;align-items:center;gap:10px}.pace i{font-style:normal;min-width:4em;text-align:center}.pace small{font-size:12px;color:var(--mute)}.pace button{width:44px;height:44px;border-radius:8px;background:var(--soft);font-size:20px}.pace button:disabled{opacity:.35}
 /* 收合列 */
 summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:50px;font-size:15px;font-weight:700;cursor:pointer}summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 4px auto;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg)}
@@ -100,12 +101,20 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <details class="now" id="now">
 <summary><span class="sm"><span class="lb">現在雨況</span><span id="nowSum"></span></span><span class="tm" id="nowTm"></span></summary>
 <p class="tm2" id="nowFull"></p>
+<p class="cams"><a href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar.html" target="_blank" rel="noopener noreferrer">氣象署雨雲雷達 ↗</a></p>
 <ul id="nowList"></ul>
 <p>乾濕和「等下」是推估。有即時影像的路線，出門前可以點「路線說明・即時影像」再確認。</p>
 </details>
 <details class="more" id="more"><summary>看別條路線、別座山</summary><div class="chips" id="chips" role="group" aria-label="選路線"></div></details>
 <details class="foot rules">
 <summary>分數怎麼算</summary>
+<ul>
+<li><b>先看顏色。</b>亮綠很適合、深綠可以去、黃色勉強、灰色別去。差 5 分以內當成一樣。</li>
+<li>100 分起，只看白天。騎車主要扣雨、路濕、風；爬山主要扣雨、步道濕、風、冷、起霧。</li>
+<li><b>越遠越不準：</b>第三天以後，分數可能差 10–20 分。第四天起還沒有降雨機率，最高只給 84 分。</li>
+<li>路面乾濕是用雨量站推估的。出門前再看一眼雷達。</li>
+</ul>
+<details class="how"><summary>完整扣分規則</summary>
 <ul>
 <li><b>起點 100 分</b>，只看白天（6–18 時）。85 以上很適合、70–84 可以去、50–69 勉強（看時段）、20–49 不建議、19 以下別去。</li>
 <li><b>兩條主路線：</b>士林→關渡看士林區＋北投區，士林→內湖看士林區＋中山區＋內湖區；降雨機率、風、陣風都取幾區裡最高的。其他路線可以從「看別條路線、別座山」點，會加到表格最後一列（一次一條，細節下面可以拿掉），但不算進最上面的結論。</li>
@@ -127,10 +136,11 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <li><b>最上面的結論：</b>平日看這個週末：哪天去、去哪、另一天為什麼不行（70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去）；週六看當天和週日；週六傍晚起只看週日；週日傍晚起看下個週末。從週一起每天記下看到的週末分數，幾天內上下超過 15 分，點那格會提醒跳動大、週五再看。</li>
 <li><b>回頭對答案：</b>拿 2026/10/24–12/22 前一天的模式雨量，對竹子湖、鞍部、臺北、天母 4 站白天實測（合計 1 mm 以上算下雨），共 240 次：會不會下雨猜對 86%，全猜不會下是 78%。說不會下 164 次，有 6 次還是下了；說會下 76 次，有 28 次沒下。提前三天差一些：說不會下 174 次，有 18 次還是下了；說會下 66 次，有 30 次沒下。陣風在臺北、天母差不多準，竹子湖、鞍部平均多估約 1 級。這裡只比模式雨量和陣風，沒比氣象署降雨機率，也沒比分數。</li>
 <li id="tuneLi"></li>
-<li><b>出門小幫手（不算分）：</b>點那一格會看到。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段表的「去程」列寫逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
+<li><b>出門小幫手（不算分）：</b>點那一格會看到。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段表的「去程」列寫逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。來回時間可以在那格按「−」「＋」照自己速度調，只存在這台手機，只影響最晚出發，不影響分數。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
 <li><b>空氣和紫外線（不算分）：</b>在「為什麼是幾分」裡。空氣取 7–17 時最差的 AQI，超過 100 才提醒；紫外線取當天最高，6 以上才提醒。都是 Open-Meteo 模式推估，整個台北用同一個數字，不是測站實測；空氣只估得到前 4 天左右。</li>
 <li><b>河濱封閉：</b>大雨或颱風時河濱常會管制，這頁查不到封閉狀態，下雨天出門前先看臺北市水利處公告。</li>
 </ul>
+</details>
 </details>
 <details class="foot">
 <summary>資料來源・猜得準不準</summary>
