@@ -7,178 +7,113 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#12475f" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a1c2b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="騎車爬山">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-/* 白天是淺色，手機開深色模式就換夜景。分數一律用色塊：能去的實心綠、勉強實心黃，不能去的退成淡色，掃一眼先看到能去的 */
-:root{color-scheme:light;--bg:#edf1eb;--card:#fff;--card2:#f1f4ef;--line:#dfe6df;--ink:#15241e;--mute:#586962;--brand:#1d4a3e;--on:#fff;
---g:#1b7a46;--g2:#437a1b;--y:#8a5a00;--o:#b04a12;--r:#b0352d;--acc:#1668a0;--sun:#e39a12;--cloud:#8fa19a;
---b0:#1b7a46;--b1:#4a821f;--b2:#f3b93a;--b2i:#2b1d00;--b3:#fbe3d3;--b3i:#97400f;--b4:#f6dedb;--b4i:#9c2f28;
---k1:#12475f;--k2:#2f7580;--k3:#f2c39b;--m1:#6b9a9b;--m2:#3b746c;--m3:#1f4f43;--orb:#ffe2b0;--shadow:0 1px 2px rgba(20,40,32,.06),0 6px 20px rgba(20,40,32,.06)}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1719;--card:#182326;--card2:#213034;--line:#2a393d;--ink:#e9f0ed;--mute:#a0b1ac;--brand:#cfe5da;--on:#10201a;
---g:#6fd08f;--g2:#a9d273;--y:#efc05a;--o:#f39a66;--r:#f28b82;--acc:#7cc4f0;--sun:#f0bd55;--cloud:#a9bab4;
---b0:#23804d;--b1:#4b7f25;--b2:#e0a72c;--b3:#472a1a;--b3i:#f7b48d;--b4:#43221f;--b4i:#f2a49d;
---k1:#0a1c2b;--k2:#16394c;--k3:#3b5566;--m1:#254653;--m2:#1a3640;--m3:#13282d;--orb:#dfe8ea;--shadow:none}}
+/* 一句結論、一張表、一格細節。顏色只給分數用，其他都是黑白灰，掃一眼先看到綠的 */
+:root{color-scheme:light;--bg:#faf9f7;--soft:#f0eeea;--line:#dedbd4;--ink:#1b1b1a;--mute:#66625b;
+--c0:#1f7d55;--i0:#fff;--c1:#a5d9bf;--i1:#0f2b1f;--c2:#f7dd8b;--i2:#3b2c00;--c3:#ebe8e3;--i3:#625e57;
+--g:#1c7049;--y:#8a5a00;--r:#b0352d;--acc:#1668a0;--sun:#e39a12;--cloud:#97a09d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141414;--soft:#232323;--line:#383838;--ink:#f0efed;--mute:#a9a6a0;
+--c0:#3fb27f;--i0:#06170f;--c1:#1e5940;--i1:#e4f5ec;--c2:#75591a;--i2:#fff1c9;--c3:#262626;--i3:#a19e98;
+--g:#6fd0a0;--y:#efc05a;--r:#f28b82;--acc:#7cc4f0;--sun:#f0bd55;--cloud:#a9b0ae}}
 *{box-sizing:border-box;min-width:0}
-body{position:relative;margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;text-wrap:pretty}
-.scene{position:absolute;top:0;left:50%;width:100vw;transform:translateX(-50%);height:310px;z-index:-1;display:block;background:linear-gradient(var(--k1),var(--k2) 55%,var(--k3) 86%)}
-main{position:relative;isolation:isolate;max-width:640px;margin:0 auto;padding:18px 16px 56px}
-button{font-family:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;text-wrap:pretty}
+main{max-width:560px;margin:0 auto;padding:22px 16px 56px}
+p{margin:0}button{font:inherit;color:inherit;border:0;cursor:pointer}[hidden]{display:none!important}
 summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.s0{color:var(--g)}.s1{color:var(--g2)}.s2{color:var(--y)}.s3{color:var(--o)}.s4{color:var(--r)}
-.na{color:var(--mute)}.nw{white-space:nowrap}.cf{color:var(--y);font-weight:700}.cf.lo{color:var(--r)}
-/* 分數色塊 */
-.wf .l0,.sc.s0,.big.s0,.tl>.s0{background:var(--b0);color:#fff}.wf .l1,.sc.s1,.big.s1,.tl>.s1{background:var(--b1);color:#fff}
-.wf .l2,.sc.s2,.big.s2,.tl>.s2{background:var(--b2);color:var(--b2i,#2b1d00)}.wf .l3,.sc.s3,.big.s3,.tl>.s3{background:var(--b3);color:var(--b3i)}.wf .l4,.sc.s4,.big.s4,.tl>.s4{background:var(--b4);color:var(--b4i)}
-.sc,.big,.today .tl>b{width:72px;border-radius:16px;text-align:center;font-variant-numeric:tabular-nums}
-.sc,.big{padding:9px 0 8px}.sc b,.big b{display:block;font-size:28px;font-weight:800;line-height:1.05}.sc span,.big span{display:block;font-size:13px;font-weight:700;line-height:1.3}
-.sc.na{background:var(--card2)}
-/* 收合的小箭頭 */
-summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
-.now>summary::after,.more>summary::after,.info>summary::after,.foot>summary::after,.how>summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px auto;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .15s}
-details[open]>summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
-.more>summary,.info>summary,.foot>summary,.how>summary{display:flex;align-items:center;gap:8px;min-height:48px}
-/* 週末：結論寫在天空上，表格放在山腳下 */
-.wf{margin:0 0 14px;color:#fff}.wf[hidden]{display:block;height:118px;margin:0}
-.wf .k{font-size:15px;font-weight:700;margin:0;opacity:.9}
-.wf .vd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:baseline;margin:8px 0 0;font-size:20px;font-weight:800;line-height:1.35}
-.wf .vd b{font-size:14px;font-weight:700;opacity:.85}
-.wf .hy{font-size:14px;margin:2px 0 0;opacity:.9}
-.wf .g{display:grid;grid-template-columns:4em minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch;margin-top:72px;background:var(--card);color:var(--ink);border-radius:22px;padding:14px;box-shadow:var(--shadow)}
-.wf .hd{font-size:13px;color:var(--mute);text-align:center}.wf .hd b{font-size:16px;color:var(--ink);margin-right:6px}
-.wf .gh{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--mute);margin-top:4px}
-.wf .nm{align-self:center;font-size:16px;font-weight:700;line-height:1.25}
-.wf .c{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;font:inherit;border:0;border-radius:14px;min-height:62px;padding:7px 4px;cursor:pointer;background-clip:padding-box}
-.wf .c .n{display:flex;align-items:baseline;gap:6px;font-size:14px;font-weight:700;line-height:1.15}.wf .c .n b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
-.wf .c small{font-size:12px;line-height:1.3;text-align:center}.wf .c .na{font-size:14px}
-.wf .sm2{color:var(--mute);font-size:13px;margin:10px 4px 0}
-/* 短句只在標點斷行，免得「可能下／雨」拆成兩行；長說明照一般中文換行，只避免最後一行剩一個字 */
-.wf .vd span,.wf .c small,.wf .hy,.hint,.lg{word-break:keep-all;overflow-wrap:anywhere}
-/* 切換 */
-.bar{margin:0 0 12px}.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--card);border-radius:16px;padding:4px;box-shadow:var(--shadow)}
-.seg button{font-weight:700;font-size:16px;color:var(--mute);background:none;border:0;border-radius:12px;min-height:46px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--brand);color:var(--on)}
-/* 卡片 */
-.today,.hero,.wk,.now{background:var(--card);border-radius:22px;margin:0 0 12px;box-shadow:var(--shadow)}
-.today,.hero,.wk{padding:16px}
-.today .k,.hero .k{font-size:14px;color:var(--mute);margin:0 0 10px}
-.today{position:relative}.today .tl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
-.today .tl>b{font-size:34px;font-weight:800;line-height:72px;height:72px}.today .tl>b.z{font-size:22px}
-.today .v{font-size:20px;font-weight:800;margin:0 0 4px;line-height:1.3}
-.today .hint,.hero .hint{font-size:14px;color:var(--mute);margin:3px 0 0;line-height:1.5}
-.today .hint>span,.today .v>span{white-space:nowrap}.today .hint>span.wr{white-space:normal}
-.today .na{margin:0}.today .hint .wa{color:var(--y);font-weight:700}.today .hint.rs{color:var(--r)}.today .hint .ok{color:var(--g);font-weight:700}
-.go{font-size:15px;font-weight:700;color:var(--ink);background:var(--card2);border:0;border-radius:12px;padding:0 16px;min-height:44px;cursor:pointer}
-.go.sm{position:absolute;top:6px;right:8px;width:44px;padding:0;font-size:22px;line-height:1;background:none;color:var(--mute)}
-.hero .g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
-.hero .dt{font-size:22px;font-weight:800;line-height:1.2;margin:0}.hero .rt{font-size:16px;font-weight:700;margin:2px 0 0}.hero .go.hb{margin-top:12px;width:100%}
-.wk{font-size:15px}.wk>span{display:block}.wk .wh{font-size:14px;color:var(--mute);margin-bottom:4px}
-.wk .wl{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0}.wk .wl b{font-weight:800}.wk .wl small{display:block;font-size:12px;font-weight:600;color:var(--mute)}.wk .wl span{overflow-wrap:anywhere}
-.wk .wn{font-size:13px;color:var(--mute);margin-top:4px}.wk .wbh{font-size:13px;color:var(--mute);margin:8px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
-.wk .wb{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;padding:2px 0}.wk .wb b{font-weight:800}
-/* 現在雨況 */
-.now{padding:0 16px}.now[open]{padding-bottom:14px}
-.now>summary{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 0;font-size:15px;line-height:1.45}.now>summary::after{margin-left:2px}
-.now .sm{flex:1}.now .lb{color:var(--mute);margin-right:8px}.now .sm b{font-weight:800}
-.now .sm .seg2{display:inline-block;white-space:nowrap}.now .sm .seg2.gp{display:inline;white-space:normal}.now .nwi{white-space:nowrap}
-.now .tm{font-size:13px;color:var(--mute);white-space:nowrap}.now .tm.old{white-space:normal;max-width:9em;text-align:right;color:var(--o);font-weight:700}
-.now p{margin:8px 0 0;font-size:13px;color:var(--mute)}.now .tm2{margin:0 0 8px}
-.now ul{list-style:none;margin:0;padding:0}
-.now li{display:grid;grid-template-columns:auto 106px minmax(0,1fr);gap:3px 10px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
-.now li .nn{grid-column:1/-1;font-size:16px}.now li .k{font-size:13px;color:var(--mute)}.now li .v{font-size:14px;font-weight:700;white-space:nowrap}.now li .s{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
-.now .r0{color:var(--g)}.now .r1{color:var(--y)}.now .r2{color:var(--o)}.now .r3{color:var(--r)}.now .rn{color:var(--mute)}
-/* 說明文字、選路線 */
-.meta{font-size:13px;color:var(--mute);margin:0 4px 4px}.meta.bad{color:var(--o);font-weight:700}
-.fb[hidden]{display:none}.fb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fb button{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 12px;min-height:28px}.fb button[aria-pressed="true"]{background:var(--brand);color:var(--on);font-weight:700}
-.stale{margin:0;padding:12px max(16px,calc(50vw - 304px));background:var(--b4);color:var(--b4i);font-weight:700;font-size:15px;line-height:1.5}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
-.chips button{font-size:15px;font-weight:700;color:var(--ink);background:var(--card);border:0;border-radius:14px;padding:8px 14px;min-height:44px;cursor:pointer;box-shadow:var(--shadow)}
-.chips button[aria-pressed=true]{background:var(--brand);color:var(--on)}
-.chips .gh{flex-basis:100%;font-size:13px;font-weight:700;color:var(--mute);margin:8px 4px -2px}.chips .gh:first-child{margin-top:0}
-.more>summary,.info>summary{font-size:15px;font-weight:700;padding:0 4px;border-bottom:1px solid var(--line)}.more>summary b{font-weight:700}.more>summary span{font-weight:400;font-size:13px;color:var(--mute)}.more .chips{margin:12px 0}
-.place{font-size:14px;color:var(--mute);margin:12px 4px 8px}.note{font-size:13px;margin:8px 4px}.note.t{color:var(--o)}.note.w{color:var(--y);font-weight:700}
-.cams{font-size:13px;color:var(--mute);margin:0 4px 4px}.cams a{color:var(--acc);font-weight:700;text-decoration:none;margin-right:12px;display:inline-block;padding:13px 0}
-/* 每一天 */
-.dh{font-size:18px;font-weight:800;margin:24px 4px 0}
-details.row{background:var(--card);border-radius:20px;margin-top:10px;scroll-margin-top:12px;box-shadow:var(--shadow)}
-details.row.best{outline:2px solid var(--b0);outline-offset:-2px}
-details.row>summary{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px}
-.dn b{display:block;font-size:17px;font-weight:800;line-height:1.25}.dn span{display:block;font-size:13px;color:var(--mute)}.dn i{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--g)}
-.wx{font-size:16px;font-weight:700;line-height:1.35}.wx .l2,.wx .l3{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}
-.sc i.rg{display:block;font-style:normal;font-size:11px;line-height:1.3;white-space:nowrap}
-.ex{padding:0 16px 8px;border-top:1px solid var(--line)}.ex .sub{font-size:13px;color:var(--mute);margin:4px 0 0}
-.ex .vd2{display:flex;align-items:baseline;gap:8px;font-size:16px;font-weight:700;margin:14px 0 0;line-height:1.45}.ex .vd2>b{flex:none;font-weight:800}
-.ex .rgn{font-size:13px;color:var(--y);margin:6px 0 0}
-.rs{margin:8px 0 0;padding:0;list-style:none;font-size:15px}.rs li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.rs li:first-child{border-top:0}.rs li span{flex:1}.rs li b{color:var(--o);font-weight:800;white-space:nowrap}
-.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card2);border-radius:16px;padding:8px 4px;margin:14px 0 0}
-.strip>div{display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:10px;padding:4px 0}
+.nw{white-space:nowrap}.k{font-size:14px;color:var(--mute)}
+.l0{background:var(--c0);color:var(--i0)}.l1{background:var(--c1);color:var(--i1)}.l2{background:var(--c2);color:var(--i2)}.l3,.l4,.c.na{background:var(--c3);color:var(--i3)}
+/* 結論 */
+.vd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:baseline;margin-top:6px;font-size:21px;font-weight:800;line-height:1.35}
+.vd b{font-size:14px;font-weight:500;color:var(--mute)}.hy{font-size:14px;color:var(--mute);margin-top:6px}
+.warn{margin-top:12px;font-size:14px;font-weight:700;color:var(--y)}
+.stale{padding:12px max(16px,calc(50vw - 264px));background:var(--c2);color:var(--i2);font-weight:700;font-size:15px;line-height:1.5}
+/* 短句只在標點斷行，免得「可能下／雨」拆成兩行 */
+.vd span,.hy,.v,.s,.lg{word-break:keep-all;overflow-wrap:anywhere}
+/* 表格 */
+.tbl{margin:18px 0 0}.tbl table{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;margin:0 -3px;width:calc(100% + 6px)}
+.tbl td{padding:0}.tbl td:first-child,.tbl tbody th{width:76px}
+.tbl thead th{font-size:12px;font-weight:400;color:var(--mute);line-height:1.3;padding:0 0 4px}.tbl thead b{display:block;font-size:15px;font-weight:700;color:var(--ink)}
+.tbl thead b{width:fit-content;margin:0 auto 2px;border-bottom:3px solid transparent}.tbl thead .we b{border-color:var(--ink)}
+.tbl tbody th{text-align:left;font-size:15px;font-weight:700;line-height:1.25;padding:0 4px 0 0}.tbl tbody .gh{width:auto;font-size:13px;font-weight:400;color:var(--mute);padding:8px 0 2px}
+.c{display:block;width:100%;height:44px;padding:0;border-radius:6px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.c.l3,.c.l4,.c.na{font-weight:400}.c[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);position:relative;z-index:1}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--mute)}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* 選到的那格 */
+.dt{margin-top:22px;border-top:2px solid var(--ink);padding-top:14px;scroll-margin-top:8px}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:12px}.dh h2{font-size:22px;font-weight:800;line-height:1.3;margin:0}
+.sc{flex:none;display:flex;align-items:baseline;gap:6px;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700}.sc b{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.v{font-size:17px;font-weight:700;margin-top:10px;line-height:1.45}.s{font-size:14px;color:var(--mute);margin-top:4px}.s.wn,.note.t{color:var(--y)}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:14px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.strip>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-radius:8px}
 .strip>div.dk{opacity:.4}.strip>div.nw2{box-shadow:inset 0 0 0 2px var(--acc)}.strip b{font-size:13px;font-weight:700}
-.strip .ic{width:24px;height:24px;display:block}.strip .ic.sun{color:var(--sun)}.strip .ic.pc,.strip .ic.cl{color:var(--cloud)}.strip .ic.rn{color:var(--acc)}
-.strip .r,.strip .g,.strip .d{font-size:11px;font-weight:700;line-height:1.3;min-height:1.3em;white-space:nowrap}
-.strip .r,.ex .lg .r{color:var(--acc)}.strip .g,.strip .d,.ex .lg .g{color:var(--mute)}.strip .g.w,.ex .lg .g.w{color:var(--y)}.strip .g.x,.ex .lg .g.x{color:var(--r)}
-.ex .lg{font-size:12px;color:var(--mute);margin:6px 0 0}.ex .sm3{font-size:13px;color:var(--mute);margin:8px 0 0}
-.ex .ad{margin:14px 0 0;padding:0;list-style:none;font-size:15px}.ex .ad li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;padding:4px 0;line-height:1.5}.ex .ad li>b{color:var(--mute);font-weight:700;font-size:13px;padding-top:2px}
-.ex .ad .gd{color:var(--g)}.ex .ad .wn{color:var(--y)}.ex .ad .bd{color:var(--r)}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.tags span{font-size:13px;font-weight:600;background:var(--card2);border-radius:10px;padding:4px 10px}
-.how{margin:14px 0 0;border-top:1px solid var(--line)}.how>summary{font-size:14px;color:var(--mute)}
-.why{margin:0;padding:0;list-style:none;font-size:14px}.why li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:var(--mute)}.why li span{flex:1}.why li b{color:var(--r);font-weight:800;white-space:nowrap}
-.why li.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--ink);font-weight:700}.why li.ok{color:var(--g)}.how .sub{padding-bottom:10px}
-.foot{border-bottom:1px solid var(--line)}.foot:not(.foot~.foot){margin-top:28px;border-top:1px solid var(--line)}.foot>summary{font-size:15px;font-weight:700;padding:0 4px}
-.rules ul{margin:0;padding:0 4px 12px 22px;font-size:14px}.rules li{margin:8px 0}.src{font-size:13px;color:var(--mute);padding:0 4px 14px}.src a{color:var(--acc)}
-@media (max-width:350px){.wf .g{padding:10px;gap:6px;grid-template-columns:3.2em minmax(0,1fr) minmax(0,1fr)}.wf .vd{font-size:18px}.today .tl{gap:10px}.today .tl>b{width:60px;height:60px;line-height:60px;font-size:28px}.today,.hero{padding:14px}.sc,.big{width:66px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.ic{width:24px;height:24px;display:block}.ic.sun{color:var(--sun)}.ic.pc,.ic.cl{color:var(--cloud)}.ic.rn{color:var(--acc)}
+.strip span{font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap}.strip span:empty{display:none}
+.strip .r,.lg .r{color:var(--acc)}.strip .g,.strip .d,.lg .g{color:var(--mute)}.strip .g.w,.lg .g.w{color:var(--y)}.strip .g.x,.lg .g.x{color:var(--r)}
+.lg{font-size:12px;color:var(--mute);margin-top:6px}
+.ad{margin:12px 0 0;padding:0;list-style:none;font-size:15px}.ad li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;padding:3px 0;align-items:baseline}.ad b{font-size:13px;font-weight:400;color:var(--mute)}
+.ad .gd{color:var(--g)}.ad .wn{color:var(--y)}.ad .bd{color:var(--r)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tags span{font-size:13px;background:var(--soft);border-radius:6px;padding:4px 10px}
+/* 收合列 */
+summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:50px;font-size:15px;font-weight:700;cursor:pointer}summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 4px auto;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg)}
+details[open]>summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
+main>details{border-top:1px solid var(--line)}main>details[open]{padding-bottom:14px}.how{margin-top:8px}.how summary{font-weight:400;color:var(--mute)}
+.why{margin:0;padding:0;list-style:none;font-size:14px}.why li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:var(--mute)}.why b{color:var(--ink);white-space:nowrap}.why .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--ink);font-weight:700}
+.sub{font-size:13px;color:var(--mute);padding:8px 0 12px}
+/* 現在雨況 */
+#head+.now{margin-top:14px;border-bottom:1px solid var(--line)}
+.now summary{font-weight:400;line-height:1.45;padding:8px 0}.now .sm{flex:1}.now .lb{color:var(--mute);margin-right:8px}.now .sm b{font-weight:700}
+.now .seg2{display:inline-block;white-space:nowrap}.now .seg2.gp{display:inline;white-space:normal}.now .nwi{white-space:nowrap}
+.now .tm{font-size:13px;color:var(--mute);white-space:nowrap}.now .tm.old{white-space:normal;max-width:9em;text-align:right;color:var(--y);font-weight:700}
+.now p{font-size:13px;color:var(--mute);margin-top:8px}.now ul{list-style:none;margin:8px 0 0;padding:0}
+.now li{display:grid;grid-template-columns:auto 106px minmax(0,1fr);gap:3px 10px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
+.now li .nn{grid-column:1/-1}.now li .k{font-size:13px}.now li .v{font-size:14px;margin:0;white-space:nowrap}.now li .s{font-size:12px;margin:0}
+.now .r0{color:var(--g)}.now .r1,.now .r2{color:var(--y)}.now .r3{color:var(--r)}.now .rn{color:var(--mute)}
+/* 其他路線、說明 */
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font-size:15px;font-weight:700;background:var(--soft);border-radius:8px;padding:0 14px;min-height:44px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips .gh{flex-basis:100%;font-size:13px;color:var(--mute);margin-top:8px}.chips .gh:first-child{margin:0}
+.place,.cams,.src,.note,.meta{font-size:13px;color:var(--mute);margin-top:8px}.place{font-size:14px;margin:0}
+a{color:var(--acc)}.cams a{font-weight:700;text-decoration:none;margin-right:12px;display:inline-block;padding:13px 0}
+.meta.bad{color:var(--y);font-weight:700}main>.meta{border-top:1px solid var(--line);padding-top:12px;margin:0}
+.fb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fb button{font-size:13px;background:var(--soft);border-radius:8px;padding:2px 12px;min-height:28px}.fb button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rules ul{margin:0;padding:0 0 0 20px;font-size:14px}.rules li{margin:8px 0}
+@media (max-width:350px){main{padding-inline:12px}.tbl td:first-child,.tbl tbody th{width:64px}.tbl tbody th{font-size:14px}.vd{font-size:19px}.dh h2{font-size:20px}}
 </style>
 </head>
 <body>
 <p class="stale" id="stale" hidden></p>
 <main>
-<svg class="scene" viewBox="-1200 0 3600 310" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-<circle cx="742" cy="176" r="20" fill="var(--orb)"/>
-<g id="rg"><path fill="var(--m1)" d="M0 232c70-8 120-34 190-30s90 24 150 10 78-44 122-52c22-4 34 10 52 14 24 5 40-14 62-16 34-3 58 34 104 40 60 8 110-26 170-24 80 3 120 36 190 34s110-22 160-16v118H0z"/>
-<path fill="var(--m2)" d="M0 250c90 4 150-22 230-18s120 20 180 4c44-12 66-40 100-42 28-2 44 26 78 34 50 12 84-14 132-12 70 3 110 32 190 30 110-2 180-26 290-14v78H0z"/>
-<path fill="var(--m3)" d="M0 268c120-14 210 8 330 2 80-4 120-26 186-20 60 5 96 26 170 24 90-2 130-22 220-18 110 5 190 20 294 8v46H0z"/>
-<path fill="var(--bg)" d="M0 296c200-12 380 6 600 0s400-10 600 0v14H0z"/></g><use href="#rg" transform="scale(-1 1)"/><use href="#rg" transform="translate(2400) scale(-1 1)"/></svg>
-<section class="wf" id="wf" hidden></section>
-<details class="now" id="now">
-<summary><span class="sm"><span class="lb">現在雨況</span><span id="nowSum"></span></span><span class="tm" id="nowTm"></span></summary>
-<p class="tm2" id="nowFull"></p>
-<ul id="nowList"></ul>
-<p>「路面」和「等下」是推估，出門前可以看下面「路線說明・即時影像」的鏡頭再確認。</p>
-</details>
-<div class="bar"><div class="seg" role="group" aria-label="切換活動">
-<button id="bBike" aria-pressed="true">自行車</button>
-<button id="bHike" aria-pressed="false">爬山</button>
-</div></div>
-<section class="today" id="today"></section>
-<section class="hero" id="hero"></section>
-<div class="wk" id="wk"></div>
-<p class="meta" id="meta"></p>
-<p class="meta" id="vf"></p>
-<p class="meta" id="vfw" hidden></p>
-<p class="meta fb" id="fb" hidden><span>今天準嗎？</span><button type="button" data-ok="1" aria-pressed="false">準</button><button type="button" data-ok="0" aria-pressed="false">不準</button><span id="fbS"></span></p>
-<div class="chips" id="chips" role="group" aria-label="切換路線"></div>
-<details class="more" id="more"><summary><b id="moreT">其他路線</b><span>不算進今天和最佳時段</span></summary><div class="chips" id="chips2" role="group" aria-label="其他路線"></div></details>
-<p class="note w" id="warn"></p>
+<section id="head"></section>
+<p class="warn" id="warn" hidden></p>
+<section class="tbl" id="tbl" aria-label="未來幾天的分數" hidden></section>
+<section class="dt" id="dt" aria-live="polite" hidden></section>
 <details class="info" id="info"><summary>路線說明・即時影像</summary>
 <p class="place" id="place"></p>
 <p class="note t" id="tire">後輪磨到指示塊：雨天和濕路一律從嚴扣分。</p>
 <p class="cams" id="cams"></p>
 </details>
-<div id="days"></div>
-
+<details class="now" id="now">
+<summary><span class="sm"><span class="lb">現在雨況</span><span id="nowSum"></span></span><span class="tm" id="nowTm"></span></summary>
+<p class="tm2" id="nowFull"></p>
+<ul id="nowList"></ul>
+<p>「路面」和「等下」是推估，出門前可以看「路線說明・即時影像」的鏡頭再確認。</p>
+</details>
+<details class="more" id="more"><summary>看別條路線、別座山</summary><div class="chips" id="chips" role="group" aria-label="選路線"></div></details>
 <details class="foot rules">
 <summary>分數怎麼算</summary>
 <ul>
 <li><b>起點 100 分</b>，只看白天（6–18 時）。85 以上很適合、70–84 可以去、50–69 勉強（看時段）、20–49 不建議、19 以下別去。</li>
-<li><b>兩條主路線：</b>士林→關渡看士林區＋北投區，士林→內湖看士林區＋中山區＋內湖區；降雨機率、風、陣風都取幾區裡最高的。「其他路線」可以點來看，但不算進今天和最佳時段。</li>
+<li><b>兩條主路線：</b>士林→關渡看士林區＋北投區，士林→內湖看士林區＋中山區＋內湖區；降雨機率、風、陣風都取幾區裡最高的。其他路線可以從「看別條路線、別座山」點，會加到表格裡，但不算進最上面的結論。</li>
 <li><b>降雨機率：</b>優先用逐三小時表（今天只看還沒過的時段）。10% 以下不扣；自行車扣「（機率 − 10）× 1.5」（後輪磨平），爬山扣「（機率 − 10）× 1.1」。陽明山上山取士林和陽明山較高的。</li>
 <li><b>降雨機率查不到</b>（一週預報第四天起）：只看出門時段（騎車 7–17 時、爬山 7–16 時）模式估的雨量，晚上和半夜的雨不扣。2 mm 以上「可能下雨」自行車扣 60、爬山扣 35；0.3–2 mm「可能有短暫雨」扣 40／20；幾乎沒雨但氣象署寫有雨（多半下在晚上）「可能有零星雨」扣 25–30／10–15；都沒雨扣 20／5（預報有「晴」扣 10／0）。抓不到模式雨量才照氣象署的字扣。這種天最高只給 84 分。</li>
 <li><b>路面濕（自行車）：</b>前一晚降雨機率 ≥ 50%、前一晚模式雨量 1 mm 以上，或今天雨量站 3 小時內有雨（推估路面還濕），扣 25；白天乾（降雨 ≤20% 或模式估白天沒雨）就是「早上路濕、10 點後會乾」，扣 15。</li>
@@ -191,21 +126,24 @@ details.row>summary{display:grid;grid-template-columns:3em minmax(0,1fr) auto;ga
 <li><b>下坡失溫（陽明山上山）：</b>陽明山白天體感最低 ≤ 6°C 扣 40，≤ 10°C 扣 15。</li>
 <li><b>山上冷（爬山）：</b>結冰看氣溫：換算後山上最低氣溫 ≤ 1°C，而且有雨或路濕（或預報寫霜、冰、霰、雪），才寫「可能結冰」扣 45。只是體感低（風寒）：白天體感高低平均 ≤ 4°C 扣 30，≤ 8°C 扣 25，≤ 12°C 扣 10，穿夠就能去。</li>
 <li><b>最穩時段：</b>前三天有逐三小時預報，挑白天降雨機率最低、風和陣風都不大的連續時段；天黑的時段變灰、不算。</li>
-<li><b>今天：</b>最上面那張卡列出今天分數最高的主路線，標題跟分數一致（別去寫「今天別騎車」加主因），後面寫今天的氣象署特報和扣最多的原因；日落前一個半小時後改看明天。下面的週末卡不再重複今天卡片講過的那天。</li>
-<li><b>最佳窗口：</b>在目前模式的主路線裡挑分數最高的一天，同分取較早、再取清單前面的路線。</li>
-<li><b>還早：</b>幾天後的預報常會變，分數旁邊寫「可能 X–Y」：提前 3 天約 ±10 分、4 天以上 ±15 分；第 3 天以後再比較 ECMWF、GFS、JMA 三個模式的白天雨量（沒雨 &lt;0.5、小雨 &lt;3、有雨 ≥3 mm），差一級再 +5、差兩級（預報不穩）再 +10，最多 ±20。分數本身照最可能的情況算，不因為不確定而扣分。</li>
-<li><b>對帳：</b>每天記下當天預測和雨量站、測站陣風實測，頁面下方顯示最近 7 天猜對幾次；每天也記下接下來週六日的預報，週末過後對上實測，看週間看到的週末分數準不準。某地方的模式陣風最近 7 天平均多估 1.5 級以上，那裡的陣風也只扣一半。</li>
-<li><b>週末優先：</b>週一到週五打開，最上面是這週六、週日：先一句結論（哪天去、去哪、另一天為什麼不行；用字跟分數一樣：70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去），下面是騎車兩條路線、爬山兩天各自最好的山和七星山、大屯山，每格寫分數和意思，不建議以下再寫主因。從週一起每天記下看到的分數，幾天內上下超過 15 分就標「在變」，週五再看；沒超過就可以先排。週六、週日打開就換回今天卡和現在雨況在最上面。</li>
+<li><b>表格：</b>從今天列六天（週一列七天，才看得到週日），日落前一個半小時後改從明天開始。騎車列兩條主路線；爬山列第一天和週末各自最好的山，再加七星山、大屯山。點哪一格，下面就換成那天那條的細節；剛打開先看第一天最好的那條。氣象署有特報會寫在表格上面。</li>
+<li><b>還早：</b>幾天後的預報常會變，點那一格會寫「可能在 X–Y」：提前 3 天約 ±10 分、4 天以上 ±15 分；第 3 天以後再比較 ECMWF、GFS、JMA 三個模式的白天雨量（沒雨 &lt;0.5、小雨 &lt;3、有雨 ≥3 mm），差一級再 +5、差兩級（預報不穩）再 +10，最多 ±20。分數本身照最可能的情況算，不因為不確定而扣分。</li>
+<li><b>對帳：</b>每天記下當天預測和雨量站、測站陣風實測，「資料來源・猜得準不準」顯示最近 7 天猜對幾次；每天也記下接下來週六日的預報，週末過後對上實測，看週間看到的週末分數準不準。某地方的模式陣風最近 7 天平均多估 1.5 級以上，那裡的陣風也只扣一半。</li>
+<li><b>最上面的結論：</b>平日看這個週末：哪天去、去哪、另一天為什麼不行（70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去）；週六看當天和週日；週六傍晚起只看週日；週日傍晚起看下個週末。從週一起每天記下看到的週末分數，幾天內上下超過 15 分，點那格會提醒跳動大、週五再看。</li>
 <li id="tuneLi"></li>
-<li><b>出門小幫手（不算分）：</b>展開每天會看到，今天卡片也會寫。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段卡逐格標出去程逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
-<li><b>空氣和紫外線（不算分）：</b>展開每天會看到。空氣取 7–17 時最差的 AQI，超過 100 才提醒；紫外線取當天最高，6 以上才提醒，這兩種今天卡片也會寫。都是 Open-Meteo 模式推估，整個台北用同一個數字，不是測站實測；空氣只估得到前 4 天左右。</li>
+<li><b>出門小幫手（不算分）：</b>點那一格會看到。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段卡逐格標出去程逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
+<li><b>空氣和紫外線（不算分）：</b>在「為什麼是幾分」裡。空氣取 7–17 時最差的 AQI，超過 100 才提醒；紫外線取當天最高，6 以上才提醒。都是 Open-Meteo 模式推估，整個台北用同一個數字，不是測站實測；空氣只估得到前 4 天左右。</li>
 <li><b>河濱封閉：</b>大雨或颱風時河濱常會管制，這頁查不到封閉狀態，下雨天出門前先看臺北市水利處公告。</li>
 </ul>
 </details>
 <details class="foot">
-<summary>資料來源</summary>
+<summary>資料來源・猜得準不準</summary>
+<p class="meta" id="vf"></p>
+<p class="meta" id="vfw" hidden></p>
 <div class="src" id="src"></div>
 </details>
+<p class="meta" id="meta"></p>
+<p class="meta fb" id="fb" hidden><span>今天準嗎？</span><button type="button" data-ok="1" aria-pressed="false">準</button><button type="button" data-ok="0" aria-pressed="false">不準</button><span id="fbS"></span></p>
 </main>
 <script src="app.js"></script>
 <script src="loader.js"></script>
