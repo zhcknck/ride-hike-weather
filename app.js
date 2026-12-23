@@ -618,7 +618,7 @@ let mode = "bike", pick = {bike: "gd", hike: "qx"};
 try { const s = JSON.parse(localStorage.getItem("rh3") || "{}"); if (s.mode) mode = s.mode; Object.assign(pick, s.pick || {}); for (const [k, v] of Object.entries(s.rt || {})) if (typeof v === "number" && v >= 0.5 && v <= 8) myRt[k] = v; } catch (e) {}
 const save = () => { try { localStorage.setItem("rh3", JSON.stringify({mode, pick, rt: myRt})); } catch (e) {} };
 // 表格裡選到的那格；重新打開不記，一律從第一天最好的那條開始
-let sel = null;
+let sel = null, open = false; // open：選到的那天有沒有展開
 const curP = () => PLACES[mode].find(p => p.id === (sel && sel.m === mode ? sel.p : pick[mode])) || PLACES[mode][0];
 function days(){
   const today = tp(nowMs()).iso, all = new Set();
@@ -667,14 +667,16 @@ function plainCause(x){
   if (/路面濕|路濕/.test(s)) return "路面濕";
   if (/步道/.test(t)) return "步道濕";
   if (/強風特報/.test(s)) return "強風";
-  if (/風/.test(s)) return /減半/.test(s) ? "風可能偏大" : p >= 40 ? "風很大" : "風大";
+  if (/風/.test(s)) return /減半/.test(s) ? "風可能偏大" : p >= 40 ? "風很大" : p <= 5 ? "有點風" : "風大";
   return s;
 }
 // 沒扣什麼分卻被壓到勉強，是因為其他時段有雨；不講的話結論只剩「預報不好」
 const capped = r => r.s < 100 - r.tot && r.d.pop != null && (r.d.pop3To == null || r.s < 70);
 const capWord = r => `有些時段${r.d.pop >= 70 ? "會" : "可能"}下雨`;
 // 有強風特報時「風大」和「強風」是同一件事：留在扣分重的那個名次，統一叫強風
-const causes = (r, n = 2) => [...new Set((capped(r) ? [capWord(r)] : []).concat(r.L.slice().sort((a, b) => b[1] - a[1]).filter(([, p], i) => p >= (i ? 10 : 5)).map(plainCause)).map((c, i, a) => /^風/.test(c) && a.includes("強風") ? "強風" : c))].slice(0, n);
+const causes = (r, n = 2) => [...new Set((capped(r) ? [capWord(r)] : []).concat(r.L.slice().sort((a, b) => b[1] - a[1]).filter(([, p], i) => p >= (i ? 10 : 5)).map(plainCause)).map((c, i, a) => /^(有點)?風/.test(c) && a.includes("強風") ? "強風" : c))].slice(0, n);
+// 沒扣到分卻不是 100：講是哪裡還不確定，不能寫「沒什麼問題」
+const pending = r => r.s >= 100 - r.tot ? "" : r.d.pop == null ? "還沒有降雨機率" : r.d.pop3To != null ? `${r.d.pop3To} 時後還不確定` : "";
 const shortN = P => P.cn || (P.name.includes("→") ? "往" : "") + P.name.split(/→|・/).pop();
 const LB2 = ["很適合", "可以去", "勉強", "不建議", "別去"];
 // 幾天後的分數還會變：提前 3 天 ±10、4 天以上 ±15，三個模式雨量不一致再 +5（把握度中）或 +10（預報不穩），最多 ±20。只回傳 ±10 以上的
@@ -683,7 +685,7 @@ function rangeOf(iso, r){
   const w = Math.min(20, (lead <= 1 ? 0 : lead === 2 ? 5 : lead === 3 ? 10 : 15) + (c && c.lv === "低" ? 10 : c && c.lv === "中" ? 5 : 0));
   return w >= 10 ? {w, lo: Math.max(0, r.s - w), hi: Math.min(100, r.s + w)} : null;
 }
-// ---- 版面：一句結論 → 一張六、七天的表 → 點哪一格就看那格的細節（2026-12-23 重做） ----
+// ---- 版面：一句結論 → 一條路線每天一條（點了展開細節）→ 全部路線的表（2026-12-23，使用者說以前每天一條的好看） ----
 // 列六天；週一開始就列七天，結論講到的週日才點得到
 const colN = base => dow(base) === 1 ? 7 : 6, WD1 = iso => wdn(iso).slice(-1), dow = iso => dobj(iso).getUTCDay(), isWkd = iso => [6, 0].includes(dow(iso));
 // 過了最晚出發時間：分數照舊（天氣沒變差），但不能再亮綠色寫「很適合」，也不推薦
@@ -728,12 +730,27 @@ function rowsOf(m, cols, own = true){
   const base = m === "bike" ? L : [...[cols[0], ...goalDays(cols[0])].map(D => (topOf(m, L, D) || {}).P), get("qx"), get("dt")];
   return [...new Set([...base, cur, mine].filter(Boolean))];
 }
+// 選路線的按鈕：和表格同一批路線
+function routesHtml(cols){
+  return ["bike", "hike"].map(m => `<div role="group" aria-label="${m === "bike" ? "騎車路線" : "爬山路線"}"><span class="k">${m === "bike" ? "騎車" : "爬山"}</span>${rowsOf(m, cols).map(P => `<button type="button" data-m="${m}" data-p="${P.id}" aria-pressed="${sel.m === m && sel.p === P.id}">${esc(shortN(P))}</button>`).join("")}</div>`).join("");
+}
+// 溫度範圍：有負數就寫「-5 到 -4」，免得變成「-5--4」
+const rg = (a, b) => a === b ? `${a ?? "–"}` : (a ?? 0) < 0 || (b ?? 0) < 0 ? `${a ?? "–"} 到 ${b ?? "–"}` : `${a ?? "–"}–${b ?? "–"}`;
+const tmpOf = (P, d) => d.min == null && d.max == null ? "溫度查不到" : `${P.dT ? "山上約 " : ""}${rg(d.min, d.max)}°C・體感 ${rg(d.amin, d.amax)}°`;
+const nws = L => L.filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
+// 每天一條：日期、天氣、主因、分數
+function dayHtml(P, D, today){
+  const r = score(P, D, mode), late = r && tooLate(P, D, mode), on = sel.d === D && open, g = r && rangeOf(D, r);
+  return `<button type="button" class="row${late ? " late" : ""}" data-d="${D}" aria-expanded="${on}"><span class="dn"><b>${wdn(D)}</b><span>${md(D)}</span>${D === today ? "<i>今天</i>" : D === addDay(today, 1) ? "<i>明天</i>" : ""}</span>`
+    + (r ? `<span class="wx"><b>${esc(r.d.wx || "天氣查不到")}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws([late && "今天來不及了", ...(late && r.lv <= 2 ? [] : causes(r, 2))]) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
+      : `<span class="wx"><span>這天的預報查不到</span></span><span class="pt na"><b>–</b></span>`) + "</button>";
+}
 function tableHtml(cols){
   const t0 = tp(nowMs()).iso, cell = (m, P, D) => { const r = score(P, D, m), late = r && tooLate(P, D, m), on = sel.m === m && sel.p === P.id && sel.d === D;
-    return `<td><button type="button" class="c ${late ? "l4" : r ? "l" + r.lv : "na"}" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-pressed="${on}" aria-label="${esc(`${shortN(P)} ${wdn(D)} ${r ? `${r.s} 分 ${late ? "今天來不及" : LB2[r.lv]}` : "查不到"}`)}">${r ? r.s : "–"}</button></td>`; };
-  return `<table><thead><tr><td></td>${cols.map(D => `<th scope="col"${isWkd(D) ? ' class="we"' : ""}><b>${D === t0 ? "今天" : WD1(D)}</b>${+D.slice(8)}</th>`).join("")}</tr></thead>`
+    return `<td><button type="button" class="c ${late ? "l4 late" : r ? "l" + r.lv : "na"}" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-pressed="${on}" aria-label="${esc(`${shortN(P)} ${wdn(D)} ${r ? `${r.s} 分 ${late ? "今天來不及" : LB2[r.lv]}` : "查不到"}`)}">${r ? r.s : "–"}</button></td>`; };
+  return `<h2>全部路線一起比</h2><table><thead><tr><td></td>${cols.map(D => `<th scope="col"${isWkd(D) ? ' class="we"' : ""}><b>${D === t0 ? "今天" : WD1(D)}</b>${+D.slice(8)}</th>`).join("")}</tr></thead>`
     + ["bike", "hike"].map(m => `<tbody><tr><th class="gh" colspan="${cols.length + 1}" scope="rowgroup">${m === "bike" ? "騎車" : "爬山"}</th></tr>${rowsOf(m, cols).map(P => `<tr><th scope="row">${esc(shortN(P))}</th>${cols.map(D => cell(m, P, D)).join("")}</tr>`).join("")}</tbody>`).join("")
-    + `</table><p class="key"><span><i class="l0"></i>很適合</span><span><i class="l1"></i>可以去</span><span><i class="l2"></i>勉強</span><span><i class="l4"></i>不建議、別去${cols[0] === t0 && ["bike", "hike"].some(m => rowsOf(m, cols).some(P => tooLate(P, t0, m))) ? "、今天來不及" : ""}</span></p>`;
+    + `</table><p class="key"><span><i class="l0"></i>很適合</span><span><i class="l1"></i>可以去</span><span><i class="l2"></i>勉強</span><span><i class="l3"></i>不建議</span><span><i class="l4"></i>別去</span>${cols[0] === t0 && ["bike", "hike"].some(m => rowsOf(m, cols).some(P => tooLate(P, t0, m))) ? `<span><i class="late"></i>今天來不及</span>` : ""}</p>`;
 }
 // 天氣小圖示：晴、晴時多雲、多雲／陰、雨
 // 圖案一定配字：光看小圖，晴、多雲、陰分不出來
@@ -797,18 +814,16 @@ function detailHtml(P, iso, today, cols){
   const wgs = st && st.txt ? st.b.filter(x => x.h + 3 > st.a && x.h < st.z && x.g != null).map(x => x.g) : [], wg = wgs.length ? Math.max(...wgs, d.gObs ? d.gust : 0) : null, bt = bestTime(st, P, iso), C = cellsOf(st, P, iso, d);
   // 展望只看建議去的那段，沒有就看整個白天
   const inBest = bt && bt.ok ? C.cells.filter(c => c.to > st.a && c.h < st.z) : [], words = (inBest.length ? inBest : C.cells).map(c => c.wx);
-  // 溫度範圍：有負數就寫「-5 到 -4」，免得變成「-5--4」
-  const rg = (a, b) => a === b ? `${a ?? "–"}` : (a ?? 0) < 0 || (b ?? 0) < 0 ? `${a ?? "–"} 到 ${b ?? "–"}` : `${a ?? "–"}–${b ?? "–"}`;
-  const tmp = d.min == null && d.max == null ? "溫度查不到" : `${P.dT ? "山上約 " : ""}${rg(d.min, d.max)}°C・體感 ${rg(d.amin, d.amax)}°`;
+  const tmp = tmpOf(P, d);
   const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}% 以下${wg != null ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
   // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
-  const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t].filter(Boolean).join("；") : `${cz}${st && st.wet ? "，" + st.wet : ""}`;
+  const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
   return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>
 <p class="v">${esc(vd)}</p>
-<p class="s">${[r.lv <= 1 && go && cz ? cz : "", d.wx, tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
+<p class="s dup">${[r.lv <= 1 && go && cz ? cz : "", d.wx, tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
 ${stripHtml(C)}${iso === today && r.lv <= 2 && !late ? `
 <p class="cams"><a href="${RADAR}" target="_blank" rel="noopener noreferrer">出門前看雨雲雷達 ↗</a></p>` : ""}
@@ -822,13 +837,19 @@ ${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)
 }
 function render(){
   const $ = id => document.getElementById(id), ds = days(), today = tp(nowMs()).iso, base = todayIso(ds), cols = base ? ds.filter(x => x >= base).slice(0, colN(base)) : [];
-  // 一打開先選第一天最好的那條；選到的日子過了也重選
-  if (cols.length && !(sel && cols.includes(sel.d))) { const b = topOf(mode, MAIN(), cols[0]); sel = {m: mode, p: b ? b.P.id : MAIN()[0].id, d: cols[0]}; }
+  // 一打開先選第一天最好的那條；頁面開著、選到的日子過了就換成第一天，路線留著
+  if (cols.length && sel && !cols.includes(sel.d)) { sel = {...sel, d: cols[0]}; open = false; }
+  if (cols.length && !sel) { const b = topOf(mode, MAIN(), cols[0]); sel = {m: mode, p: b ? b.P.id : MAIN()[0].id, d: cols[0]}; }
   const P = curP();
   $("head").innerHTML = headHtml(cols);
   $("tbl").innerHTML = cols.length ? tableHtml(cols) : ""; $("tbl").hidden = !cols.length;
-  $("dt").innerHTML = cols.length ? detailHtml(P, sel.d, today, cols) : ""; $("dt").hidden = !cols.length;
-  // 平日先看週末，現在雨況放下面；六日當天要出門，雨況提到表格前面
+  // 細節接在選到的那天下面；先把它移出來，重畫清單時才不會一起被清掉
+  const wk = $("wk"), dt = $("dt"), list = $("list"); wk.hidden = !cols.length; wk.append(dt);
+  $("routes").innerHTML = cols.length ? routesHtml(cols) : ""; $("wkT").textContent = `${P.name}・接下來 ${cols.length} 天`;
+  list.innerHTML = cols.length ? cols.map(D => dayHtml(P, D, today)).join("") : "";
+  dt.innerHTML = cols.length ? detailHtml(P, sel.d, today, cols) : ""; dt.hidden = !cols.length || !open;
+  if (cols.length) list.querySelector(`[data-d="${sel.d}"]`).after(dt);
+  // 平日先看週末，現在雨況放下面；六日當天要出門，雨況提到最前面
   (isWkd(today) && cols[0] === today ? $("head") : $("info")).after($("now"));
   const age = ASOF ? (nowMs() - ASOF.ms) / 36e5 : 99, mt = $("meta"), t = ASOF ? DATA.time.replace(/\s*\(.\)\s*/, " ") : "查不到";
   mt.className = "meta" + (age > 30 ? " bad" : "");
@@ -851,13 +872,17 @@ function render(){
   const cm = $("cams"); cm.hidden = !P.cams; $("info").querySelector("summary").textContent = P.cams ? "路線說明・即時影像" : "路線說明";
   cm.innerHTML = P.cams ? `${P.cams.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}${P.camNote ? esc(P.camNote) : ""}` : "";
   renderNow(cols);
-  const rm = $("rm"); if (rm) rm.onclick = () => { pick[mode] = HOME[mode]; sel = null; save(); render(); scrollTo(0, 0); };
-  // 重畫後焦點留在剛點的那格；螢幕矮、細節在畫面外時才捲過去
-  document.querySelectorAll("#tbl .c").forEach(c => c.onclick = () => { mode = c.dataset.m; sel = {m: mode, p: c.dataset.p, d: c.dataset.d}; save(); render();
-    const on = document.querySelector('#tbl .c[aria-pressed="true"]'), dt = $("dt"); if (on) on.focus({preventScroll: true}); if (dt.getBoundingClientRect().top > innerHeight - 200) dt.scrollIntoView({behavior: "smooth", block: "start"}); });
+  const rm = $("rm"); if (rm) rm.onclick = () => { pick[mode] = HOME[mode]; sel = null; open = false; save(); render(); scrollTo(0, 0); };
+  // 選到的那天捲進畫面：已經看得到就不動
+  const seeRow = D => { const e = $("list").querySelector(`[data-d="${D}"]`); if (!e) return; const y = e.getBoundingClientRect(); if (y.top < 0 || y.bottom > innerHeight - 200) e.scrollIntoView({behavior: "smooth", block: "start"}); };
+  list.querySelectorAll(".row").forEach(b => b.onclick = () => { const D = b.dataset.d, y = b.getBoundingClientRect().top; open = !(open && sel.d === D); sel = {m: mode, p: P.id, d: D}; render();
+    const e = $("list").querySelector(`[data-d="${D}"]`); if (!e) return; e.focus({preventScroll: true}); scrollBy(0, e.getBoundingClientRect().top - y); if (open) seeRow(D); });
+  $("routes").querySelectorAll("button").forEach(b => b.onclick = () => { const {m, p} = b.dataset; mode = m; sel = {m, p, d: sel.d}; save(); render(); const e = $("routes").querySelector(`[data-m="${m}"][data-p="${p}"]`); if (e) e.focus({preventScroll: true}); });
+  // 從表格點：上面換成那條路線，展開那天並捲過去
+  document.querySelectorAll("#tbl .c").forEach(c => c.onclick = () => { mode = c.dataset.m; sel = {m: mode, p: c.dataset.p, d: c.dataset.d}; open = true; save(); render(); const on = $("list").querySelector(`[data-d="${sel.d}"]`); if (on) on.focus({preventScroll: true}); seeRow(sel.d); });
   document.querySelectorAll("#dt [data-rt]").forEach(b => b.onclick = () => { const P = curP(), v = Math.min(8, Math.max(0.5, rtOf(P) + +b.dataset.rt)), k = b.dataset.rt;
     if (v === P.rt) delete myRt[P.id]; else myRt[P.id] = v; save(); render(); const n = document.querySelector(`#dt [data-rt="${k}"]`); if (n) n.focus({preventScroll: true}); });
-  document.querySelectorAll("#chips button").forEach(x => x.onclick = () => { mode = x.dataset.m; pick[mode] = x.dataset.id; sel = {m: mode, p: x.dataset.id, d: sel ? sel.d : cols[0]}; save(); $("more").open = false; render(); $("dt").scrollIntoView({behavior: "smooth", block: "start"}); });
+  document.querySelectorAll("#chips button").forEach(x => x.onclick = () => { mode = x.dataset.m; pick[mode] = x.dataset.id; sel = {m: mode, p: x.dataset.id, d: sel ? sel.d : cols[0]}; open = false; save(); $("more").open = false; render(); $("wk").scrollIntoView({behavior: "smooth", block: "start"}); });
 }
 // 氣象站實測風（NOW.wd，可有可無）：路線附近幾站取最大
 function windNow(P){
