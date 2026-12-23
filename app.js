@@ -170,7 +170,8 @@ function viewOf(P, iso, words){
   if (!W.length) return null;
   // 只飄一點點，不能說成看不到風景
   if (!rn && W.includes("零星雨")) return {lv: 1, t: "可能飄點雨，看不看得到要碰運氣"};
-  if (rn * 2 >= W.length) return {lv: 2, t: "有雨，看不到什麼風景"};
+  // 「沒雨」的格子也要算進去，不然四格只有一格雨也會變成整天有雨
+  if (rn * 2 >= words.filter(x => x !== "–").length) return {lv: 2, t: "有雨，看不到什麼風景"};
   if (rn) return {lv: 1, t: "有時有雨，看不看得到要碰運氣"};
   const sn = W.filter(x => /晴/.test(x)).length, ov = W.filter(x => /陰/.test(x)).length;
   if (sn * 2 >= W.length) return {lv: 0, t: "天氣晴，看得遠"};
@@ -752,9 +753,10 @@ function cellsOf(st, P, iso, d){
   else { const sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
     cells = (omDay(P, iso) || []).filter(day).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? "有雨" : x.p >= 0.3 ? "小雨" : sky, p: x.p, g: x.g}));
     // 分數看的是整段加起來的雨量：每格都只有一點點、加起來卻算有雨時，雨最多的那格要標出來
-    if (d.pop == null && !cells.some(c => isRain(c.wx))) { const out = cells.filter(c => c.to > OUT[mode][0] && c.h < OUT[mode][1]), top = Math.max(0, ...out.map(c => c.p || 0));
+    const out = cells.filter(c => c.to > OUT[mode][0] && c.h < OUT[mode][1]);
+    if (d.pop == null && !out.some(c => isRain(c.wx))) { const top = Math.max(0, ...out.map(c => c.p || 0));
       if (d.mm >= 0.3 && top > 0) out.forEach(c => { if (c.p === top) c.wx = "零星雨"; });
-      else if (d.rainTxt && d.mm != null && d.mm < 0.3) note.push(isRain(d.wxN || "") ? "模式估白天幾乎沒雨，雨多半下在晚上" : "氣象署寫有雨，但模式估白天幾乎沒雨"); } }
+      else if (d.rainTxt && d.mm != null && d.mm < 0.3 && !cells.some(c => isRain(c.wx))) note.push(isRain(d.wxN || "") ? "模式估白天幾乎沒雨，雨多半下在晚上" : "氣象署寫有雨，但模式估白天幾乎沒雨"); } }
   // 今天現在這格：雨量站、實測陣風、特報都已經算進分數，格子要對得上
   const cur = now ? cells.find(c => t0.h >= c.h && t0.h < c.to) : null, rn = cur ? rainNow(P) : null;
   if (rn) { cur.r = /正在下/.test(rn.s) ? "在下" : /剛停/.test(rn.s) ? "剛停" : /可能/.test(rn.s) ? "可能下" : "會下"; cur.wet = cur.now = true;
