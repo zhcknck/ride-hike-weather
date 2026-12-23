@@ -179,10 +179,11 @@ function viewOf(P, iso, words){
 function adHtml(P, iso, d, words){
   const L = [], bike = mode === "bike", t0 = tp(nowMs());
   if (iso === t0.iso && t0.h >= sun(iso, ...P.ll)[1]) return "";
-  if (bike) { const hw = headwind(P, iso); const g = d.gust == null ? 0 : bft(d.gust);
+  // 今天來不及了就不教怎麼騎，只留「已過最晚出發時間」
+  if (bike && !tooLate(P, iso, mode)) { const hw = headwind(P, iso); const g = d.gust == null ? 0 : bft(d.gust);
     // 平均風小、陣風大時不能寫「風不大」，下面還有「風大握穩把手」
     if (hw) L.push(["風向", hw.b <= 2 && g >= 6 ? `平均風小，但陣風有 ${g} 級` : hw.b <= 2 && d.wind >= 4 ? `預報風 ${d.wind} 級，順風逆風不明顯` : hw.t, hw.lv >= 2 ? "wn" : ""]); }
-  else { const v = viewOf(P, iso, words); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
+  else if (!bike) { const v = viewOf(P, iso, words); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
   const g = lastGo(P, iso, mode);
   if (g) L.push(["出發", g.late ? `今天已過最晚出發時間 ${g.hm}，現在出發會摸黑${bike ? "騎回來" : "下山"}` : g.txt, g.late ? "bd" : ""]);
   return L.length ? `<ul class="ad">${L.map(([k, t, c]) => `<li><b>${k}</b><span${c ? ` class="${c}"` : ""}>${esc(t).replace(/來回約 [\d.]+ 小時/, '<span class="nw">$&</span>')}</span></li>`).join("")}</ul>` : "";
@@ -664,7 +665,8 @@ function plainCause(x){
 // 沒扣什麼分卻被壓到勉強，是因為其他時段有雨；不講的話結論只剩「預報不好」
 const capped = r => r.s < 100 - r.tot && r.d.pop != null && (r.d.pop3To == null || r.s < 70);
 const capWord = r => `有些時段${r.d.pop >= 70 ? "會" : "可能"}下雨`;
-const causes = (r, n = 2) => [...new Set((capped(r) ? [capWord(r)] : []).concat(r.L.slice().sort((a, b) => b[1] - a[1]).filter(([, p], i) => p >= (i ? 10 : 5)).map(plainCause)))].slice(0, n);
+// 有強風特報時「風大」和「強風」是同一件事：留在扣分重的那個名次，統一叫強風
+const causes = (r, n = 2) => [...new Set((capped(r) ? [capWord(r)] : []).concat(r.L.slice().sort((a, b) => b[1] - a[1]).filter(([, p], i) => p >= (i ? 10 : 5)).map(plainCause)).map((c, i, a) => /^風/.test(c) && a.includes("強風") ? "強風" : c))].slice(0, n);
 const shortN = P => P.cn || (P.name.includes("→") ? "往" : "") + P.name.split(/→|・/).pop();
 const LB2 = ["很適合", "可以去", "勉強", "不建議", "別去"];
 // 幾天後的分數還會變：提前 3 天 ±10、4 天以上 ±15，三個模式雨量不一致再 +5（把握度中）或 +10（預報不穩），最多 ±20。只回傳 ±10 以上的
@@ -684,17 +686,23 @@ const mainOf = m => PLACES[m].filter(p => !p.other);
 const again = () => [5, 6].includes(dow(tp(nowMs()).iso)) ? "出門前" : "週五";
 // 要下結論的日子：平日看這個週末；週六看六日兩天；週日只看當天
 const goalDays = base => dow(base) === 0 ? [base] : [addDay(base, 6 - dow(base)), addDay(base, 7 - dow(base))];
+// 同一天各條路線差到不同級（可以去／勉強／不建議）：結論要寫出是哪一條，不然像在說每條都一樣
+const split = (m, x) => new Set(mainOf(m).map(P => { const r = score(P, x.D, m); return !r || tooLate(P, x.D, m) ? 3 : Math.min(3, Math.max(1, r.lv)); })).size > 1;
+const onlyOne = (m, x) => mainOf(m).filter(P => { const r = score(P, x.D, m); return r && r.lv <= 1 && !tooLate(P, x.D, m); }).length === 1;
 // 一句結論：哪天去、去哪、另一天為什麼不行
 function verdict(m, D2){
-  const [A, B] = D2.map(D => topOf(m, mainOf(m), D)), day = x => wdn(x.D), at = x => m === "hike" ? shortN(x.P) : "", why = x => causes(x.r, 1)[0] || "預報不好";
-  if (A && A.late) return `今天來不及了${B ? `；${day(B)}${LB2[B.r.lv]}，${B.r.lv <= 1 ? `${shortN(B.P)}最好` : why(B)}` : ""}`;
-  if (!A || !B) { const x = A || B; if (!x) return "查不到預報";
-    const say = x.r.lv <= 1 ? `${LB2[x.r.lv]}，${shortN(x.P)}最好` : `${LB2[x.r.lv]}，${why(x)}`; return D2.length === 1 ? say : `只查得到${day(x)}：${say}`; }
-  if (A.r.s >= 70 && B.r.s >= 70) { const h = B.r.s - A.r.s >= 10 ? B : A.r.s - B.r.s >= 10 ? A : null;
-    return h ? `兩天都可以去，${day(h)}${at(h) ? "的" + at(h) : ""}最好` : `兩天都可以去${m === "hike" ? (A.P === B.P ? "，" + at(A) + "最好" : `：${day(A)}${at(A)}、${day(B)}${at(B)}`) : ""}`; }
-  if (Math.max(A.r.s, B.r.s) >= 70) { const g = A.r.s >= 70 ? A : B, x = g === A ? B : A; return `${day(g)}去${at(g)}；${day(x)}${LB2[x.r.lv]}，${why(x)}`; }
+  const [A, B] = D2.map(D => topOf(m, mainOf(m), D)), day = x => wdn(x.D), nm = x => shortN(x.P).replace(/^往/, ""), at = x => m === "hike" || split(m, x) ? nm(x) : "", cs = x => causes(x.r, x.r.lv >= 3 ? 2 : 1), why = x => cs(x).join("、") || "預報不好",
+    say = x => x.r.lv > 1 ? `${x.r.lv === 2 ? at(x) : ""}${LB2[x.r.lv]}，${why(x)}` : onlyOne(m, x) ? `只有${nm(x)}可以去` : `${LB2[x.r.lv]}，${shortN(x.P)}最好`;
+  if (A && A.late) return `今天來不及了${B ? `；${day(B)}${say(B)}` : ""}`;
+  if (!A || !B) { const x = A || B; if (!x) return "查不到預報"; return D2.length === 1 ? say(x) : `只查得到${day(x)}：${say(x)}`; }
+  if (A.r.s >= 70 && B.r.s >= 70) { if (A.P === B.P && onlyOne(m, A) && onlyOne(m, B)) return `兩天都只有${nm(A)}可以去`;
+    const h = m === "bike" && (at(A) || at(B)) ? null : B.r.s - A.r.s >= 10 ? B : A.r.s - B.r.s >= 10 ? A : null;
+    return h ? `兩天都可以去，${day(h)}${at(h) ? "的" + at(h) : ""}最好` : `兩天都可以去${!at(A) && !at(B) ? "" : A.P === B.P && at(A) && at(B) ? "，" + at(A) + "最好" : `：${day(A)}${at(A) || "都行"}、${day(B)}${at(B) || "都行"}`}`; }
+  if (Math.max(A.r.s, B.r.s) >= 70) { const g = A.r.s >= 70 ? A : B, x = g === A ? B : A; return `${day(g)}去${at(g)}；${day(x)}${say(x)}`; }
   if (Math.max(A.r.s, B.r.s) >= 50) { const g = A.r.s >= B.r.s ? A : B; return `兩天都不太理想，${day(g)}${at(g) ? "去" + at(g) : ""}勉強可以，${why(g)}`; }
-  return `兩天都${A.r.lv === 4 && B.r.lv === 4 ? "別去" : "不建議"}，${[...new Set([why(A), why(B)])].join("、")}`;
+  // 兩天主因一樣就合起來講，不一樣就各講各的，免得變成「會下雨、可能下雨」
+  const a = cs(A), b = cs(B), same = a.filter(c => b.includes(c));
+  return `兩天都${A.r.lv === 4 && B.r.lv === 4 ? "別去" : "不建議"}，${a[0] === b[0] ? same.join("、") || "預報不好" : `${day(A)}${a[0] || "預報不好"}、${day(B)}${b[0] || "預報不好"}`}`;
 }
 function headHtml(cols){
   if (!cols.length) return `<p class="k">預報過期了</p>`;
@@ -788,7 +796,7 @@ function detailHtml(P, iso, today, cols){
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
 ${stripHtml(C)}
 ${r.lv <= 2 ? adHtml(P, iso, d, words) : ""}
-${T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
+${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
 <details class="how"><summary>為什麼是 ${r.s} 分</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : capWord(r)}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
 <p class="sub">日出 ${hm(sr)}・日落 ${hm(ss)}・平均風 ${d.wind ?? "–"} 級・晚上${esc(d.wxN || "查不到")}。${air.length ? esc(air.join("・")) + "。" : ""}${P.dT ? `溫度已換算成山上：比預報點高，冷 ${-P.dT}°C。` : ""}${d.mm != null ? `模式估出門時段（${OUT[mode].join("–")} 時）雨量約 ${d.mm} mm。` : ""}晚上降雨${d.popN == null ? "查不到" : ` ${d.popN}%`}。${d.conf ? `三個模式比對：${esc(d.conf.txt)}，把握度${d.conf.lv}${d.conf.lv !== "高" ? "，所以「可能」的範圍放寬" : ""}。` : ""}${st && st.part ? esc(st.part) : ""}${!st ? "氣象署這天沒有逐三小時預報，時段用模式估的雨量和陣風。" : ""}</p>
