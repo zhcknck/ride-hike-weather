@@ -728,7 +728,8 @@ const HOME = {bike: "gd", hike: "qx"};
 function rowsOf(m, cols, own = true){
   const L = mainOf(m), get = id => PLACES[m].find(p => p.id === id), mine = own && get(pick[m]), cur = own && sel && sel.m === m && get(sel.p); // 正在看的那條一定留著，調來回時間時才不會從表格消失
   const base = m === "bike" ? L : [...[cols[0], ...goalDays(cols[0])].map(D => (topOf(m, L, D) || {}).P), get("qx"), get("dt")];
-  return [...new Set([...base, cur, mine].filter(Boolean))];
+  // 順序固定，不照分數排：按鈕每天換位置會點錯
+  return [...new Set([...PLACES[m].filter(p => base.includes(p)), cur, mine].filter(Boolean))];
 }
 // 選路線的按鈕：和表格同一批路線
 function routesHtml(cols){
@@ -737,12 +738,14 @@ function routesHtml(cols){
 // 溫度範圍：有負數就寫「-5 到 -4」，免得變成「-5--4」
 const rg = (a, b) => a === b ? `${a ?? "–"}` : (a ?? 0) < 0 || (b ?? 0) < 0 ? `${a ?? "–"} 到 ${b ?? "–"}` : `${a ?? "–"}–${b ?? "–"}`;
 const tmpOf = (P, d) => d.min == null && d.max == null ? "溫度查不到" : `${P.dT ? "山上約 " : ""}${rg(d.min, d.max)}°C・體感 ${rg(d.amin, d.amax)}°`;
+// 氣象署沒有這天的天氣時老實講；雨由主因和時段表說，這裡再估一次會和它們對不上
+const wxOf = d => !d.wx || d.wx === "備用資料" ? "沒有天氣預報" : d.wx;
 const nws = L => L.filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
 // 每天一條：日期、天氣、主因、分數
 function dayHtml(P, D, today){
   const r = score(P, D, mode), late = r && tooLate(P, D, mode), on = sel.d === D && open, g = r && rangeOf(D, r);
   return `<button type="button" class="row${late ? " late" : ""}" data-d="${D}" aria-expanded="${on}"><span class="dn"><b>${wdn(D)}</b><span>${md(D)}</span>${D === today ? "<i>今天</i>" : D === addDay(today, 1) ? "<i>明天</i>" : ""}</span>`
-    + (r ? `<span class="wx"><b>${esc(r.d.wx || "天氣查不到")}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws([late && "今天來不及了", ...(late && r.lv <= 2 ? [] : causes(r, 2))]) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
+    + (r ? `<span class="wx"><b>${esc(wxOf(r.d))}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws([late && "今天來不及了", ...(late && r.lv <= 2 ? [] : causes(r, 2))]) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
       : `<span class="wx"><span>這天的預報查不到</span></span><span class="pt na"><b>–</b></span>`) + "</button>";
 }
 function tableHtml(cols){
@@ -823,7 +826,7 @@ function detailHtml(P, iso, today, cols){
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
   return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>
 <p class="v">${esc(vd)}</p>
-<p class="s dup">${[r.lv <= 1 && go && cz ? cz : "", d.wx, tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
+<p class="s dup">${[r.lv <= 1 && go && cz ? cz : "", wxOf(d), tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
 ${stripHtml(C)}${iso === today && r.lv <= 2 && !late ? `
 <p class="cams"><a href="${RADAR}" target="_blank" rel="noopener noreferrer">出門前看雨雲雷達 ↗</a></p>` : ""}
@@ -831,7 +834,7 @@ ${r.lv <= 2 ? adHtml(P, iso, d, words) : ""}
 ${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
 <details class="how"><summary>為什麼是 ${r.s} 分</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : capWord(r)}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
-<p class="sub">日出 ${hm(sr)}・日落 ${hm(ss)}・平均風 ${d.wind ?? "–"} 級・晚上${esc(d.wxN || "查不到")}。${air.length ? esc(air.join("・")) + "。" : ""}${P.dT ? `溫度已換算成山上：比預報點高，冷 ${-P.dT}°C。` : ""}${d.mm != null ? `模式估出門時段（${OUT[mode].join("–")} 時）雨量約 ${d.mm} mm。` : ""}晚上降雨${d.popN == null ? "查不到" : ` ${d.popN}%`}。${d.conf ? `三個模式比對：${esc(d.conf.txt)}，把握度${d.conf.lv}${d.conf.lv !== "高" ? "，所以「可能」的範圍放寬" : ""}。` : ""}${st && st.part ? esc(st.part) : ""}${!st ? "氣象署這天沒有逐三小時預報，時段用模式估的雨量和陣風。" : ""}</p>
+<p class="sub">日出 ${hm(sr)}・日落 ${hm(ss)}${d.wind != null ? `・平均風 ${d.wind} 級` : ""}・晚上${esc(d.wxN || "查不到")}。${air.length ? esc(air.join("・")) + "。" : ""}${P.dT ? `溫度已換算成山上：比預報點高，冷 ${-P.dT}°C。` : ""}${d.mm != null ? `模式估出門時段（${OUT[mode].join("–")} 時）雨量約 ${d.mm} mm。` : ""}晚上降雨${d.popN == null ? "查不到" : ` ${d.popN}%`}。${d.conf ? `三個模式比對：${esc(d.conf.txt)}，把握度${d.conf.lv}${d.conf.lv !== "高" ? "，所以「可能」的範圍放寬" : ""}。` : ""}${st && st.part ? esc(st.part) : ""}${!st ? "氣象署這天沒有逐三小時預報，時段用模式估的雨量和陣風。" : ""}</p>
 </details>${P.id !== pick[mode] || rowsOf(mode, cols, false).includes(P) ? "" : `
 <button type="button" class="rm" id="rm">把${esc(shortN(P))}從表格拿掉</button>`}`;
 }

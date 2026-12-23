@@ -10,8 +10,8 @@ export function staleParts(F, MM, today, hour = 0){
   const old3h = v => { const h = v && v.h, d = (String(h && h["日期"]).match(/\d+\/\d+/) || [])[0], t = (String(h && h["時間"]).match(/(\d+):/) || [])[1]; return d === md && +t < slotOf(hour); };
   const out = ALL_IDS.filter(id => { const v = F && F.P && F.P[id]; return first(v) !== md || old3h(v); });
   if (!(F && F.warnAt === today) || F.warnMiss) out.push("特報");
-  if (!(F && F.om && String(F.om.start).startsWith(today))) out.push("Open-Meteo");
-  if (!(MM && String(MM.start).startsWith(today))) out.push("三模式雨量");
+  if (!(F && F.om && String(F.om.start).startsWith(today)) || F.omMiss) out.push("Open-Meteo");
+  if (!(MM && String(MM.start).startsWith(today)) || (F && F.mmMiss)) out.push("三模式雨量");
   return out;
 }
 // 日期和幾點都從同一個時間算，呼叫的人才不會漏給「幾點」

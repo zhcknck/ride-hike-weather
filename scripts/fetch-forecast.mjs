@@ -40,10 +40,13 @@ const om = await attempt("Open-Meteo", fetchOm); if (om) out.om = om;
 const air = await fetchAir(old.air).catch(e => { console.log(`空氣品質：${e.message}`); return null; }); if (air) out.air = air;
 const mm = await attempt("三模式雨量", fetchMm); if (mm) writeData("mm", mm);
 
+// 記下這次誰沒抓到，下個小時才會再試（舊資料的日期仍是今天，光看日期看不出來）
+out.omMiss = !om; out.mmMiss = !mm;
+
 const missing = ALL_IDS.filter(id => !out.P[id]); if (missing.length) throw new Error(`少了地點：${missing}`);
 // 頁面照 P 的順序列資料來源，固定順序也讓 diff 好讀
 out.P = Object.fromEntries(ALL_IDS.map(id => [id, out.P[id]]));
-if (start || om || air || wind) writeData("forecast", out);
+if (start || om || air || wind || mm) writeData("forecast", out);
 
 // 對帳用的預測：一天只記第一次（早上那次），下午手動重跑不能蓋掉，不然等於看著答案改預測
 await attempt("記下預測", () => {

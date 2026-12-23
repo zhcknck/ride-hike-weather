@@ -96,15 +96,17 @@ test("中午、傍晚要換新的預報", () => {
 test("哪天、幾點由同一個時間算", () => {
   const mm = {start: "2026-12-22T00:00"}, G = {...F, om: mm, warnAt: "2026-12-22"}, at = t => staleAt(G, mm, Date.parse(`2026-12-22T${t}:00+08:00`)).length;
   assert.deepEqual([at("07:41"), at("12:41"), at("18:41")], [0, 15, 15]);
-  assert.deepEqual(staleParts({...G, warnMiss: true}, mm, "2026-12-22"), ["特報"]);
+  assert.deepEqual(staleParts({...G, warnMiss: true, omMiss: true, mmMiss: true}, mm, "2026-12-22"), ["特報", "Open-Meteo", "三模式雨量"]);
 });
 test("重抓時特報失敗：今天的留著、昨天的清掉，都要再試", () => {
-  const T = "2026-12-22", W = "陸上強風特報", old = {warn: W, warnAt: T};
-  assert.deepEqual(nextWarn(old, null, null, T), {warn: W, warnAt: T, warnMiss: true});
-  assert.deepEqual(nextWarn({...old, warnAt: "2026-12-21"}, null, null, T), {warn: "", warnAt: "2026-12-21", warnMiss: true});
-  assert.deepEqual(nextWarn(old, [], null, T), {warn: "", warnAt: T, warnMiss: false}); // 解除了就要消失
-  assert.deepEqual(nextWarn({warn: `低溫特報、${W}`, warnAt: T}, null, [], T).warn, W);
-  assert.deepEqual(nextWarn(null, null, ["低溫特報"], T), {warn: "低溫特報", warnAt: null, warnMiss: true});
+  const T = "2026-12-22", Y = "2026-12-21", W = "陸上強風特報", C = "低溫特報", old = {warn: W, warnAt: T, coldAt: T}, f = (...a) => { const r = nextWarn(...a, T); return [r.warn, r.warnAt, r.warnMiss, r.coldAt]; };
+  assert.deepEqual(f(old, null, null), [W, T, true, T]);
+  assert.deepEqual(f({...old, warnAt: Y}, null, null), ["", Y, true, T]);
+  assert.deepEqual(f(old, [], null), ["", T, false, T]); // 解除了就要消失
+  assert.deepEqual(f({...old, warn: `${C}、${W}`}, null, []), [W, T, true, T]);
+  assert.deepEqual(f({warn: C, warnAt: T, coldAt: Y}, [], null), ["", T, false, Y]);
+  // 早上只抓到低溫，下個小時只抓到強風：低溫要留著
+  const a = nextWarn(null, null, [C], T); assert.deepEqual([a.warn, a.warnAt, a.warnMiss], [C, null, true]); assert.deepEqual(f(a, [W], null), [`${C}、${W}`, T, false, T]);
 });
 test("中午才抓：白天那格只剩下午，降雨機率取較高的", () => {
   const w = structuredClone(F.P["6301100"].w), set = (o, v) => ({...o, "降雨機率": ["降雨機率", v, ...cells(o["降雨機率"]).slice(1)].join(" ")});
