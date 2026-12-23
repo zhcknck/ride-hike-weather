@@ -161,7 +161,7 @@ function lastGo(P, iso, mode){
     txt: bike ? `天黑前騎回士林：最晚 ${hm(t)} 出發（來回約 ${hrs(rt)}${hw && hw.back ? "，回程逆風多算半小時" : ""}）` : `天黑前下山：最晚 ${hm(t)} 從登山口出發（來回約 ${hrs(rt)}，日落前留半小時）`};
 }
 // 山頂展望：陽明山的山先看 900 百帕濕度（約七星山頂高）估山頂在不在雲裡，其他看氣象署天氣晴／多雲／陰；不含空汙
-function viewOf(P, iso, words){
+function viewOf(P, iso, words, sure){
   const [sr, ss] = sun(iso, ...P.ll), t0 = tp(nowMs()), lo = Math.max(sr, iso === t0.iso ? t0.h : 0);
   if (P.hi) { const o = (omDay(P, iso) || []).filter(x => x.h + 3 > lo && x.h < ss && x.f != null);
     if (o.length) { const n97 = o.filter(x => x.f >= 97).length, n90 = o.filter(x => x.f >= 90).length;
@@ -173,22 +173,22 @@ function viewOf(P, iso, words){
   // 只飄一點點，不能說成看不到風景
   if (!rn && W.includes("零星雨")) return {lv: 1, t: "可能飄點雨，看不看得到要碰運氣"};
   // 「沒雨」的格子也要算進去，不然四格只有一格雨也會變成整天有雨
-  if (rn * 2 >= words.filter(x => x !== "–").length) return {lv: 2, t: "有雨，看不到什麼風景"};
-  if (rn) return {lv: 1, t: "有時有雨，看不看得到要碰運氣"};
+  if (rn * 2 >= words.filter(x => x !== "–").length) return {lv: 2, t: sure ? "有雨，看不到什麼風景" : "可能下雨，多半看不到風景"};
+  if (rn) return {lv: 1, t: sure ? "有時有雨，看不看得到要碰運氣" : "有時可能下雨，看不看得到要碰運氣"};
   const sn = W.filter(x => /晴/.test(x)).length, ov = W.filter(x => /陰/.test(x)).length;
   if (sn * 2 >= W.length) return {lv: 0, t: "天氣晴，看得遠"};
   if (ov * 2 > W.length) return {lv: 2, t: "陰天，遠方灰濛濛"};
   return {lv: 1, t: "多雲，看得到但不算清楚"};
 }
 // 展開裡的一小塊：騎車看逆風順風、最晚出發；爬山看最晚上山、山頂展望
-function adHtml(P, iso, d, words){
+function adHtml(P, iso, d, words, sure){
   const L = [], bike = mode === "bike", t0 = tp(nowMs());
   if (iso === t0.iso && t0.h >= sun(iso, ...P.ll)[1]) return "";
   // 今天來不及了就不教怎麼騎，只留「已過最晚出發時間」
   if (bike && !tooLate(P, iso, mode)) { const hw = headwind(P, iso); const g = d.gust == null ? 0 : bft(d.gust);
     // 平均風小、陣風大時不能寫「風不大」，下面還有「風大握穩把手」
     if (hw) L.push(["風向", hw.b <= 2 && g >= 6 ? `平均風小，但陣風有 ${g} 級` : hw.b <= 2 && d.wind >= 4 ? `預報風 ${d.wind} 級，順風逆風不明顯` : hw.t, hw.lv >= 2 ? "wn" : ""]); }
-  else if (!bike) { const v = viewOf(P, iso, words); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
+  else if (!bike) { const v = viewOf(P, iso, words, sure); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
   const g = lastGo(P, iso, mode);
   if (g) L.push(["出發", g.late ? `今天已過最晚出發時間 ${g.hm}，現在出發會摸黑${bike ? "騎回來" : "下山"}` : g.txt, g.late ? "bd" : ""]);
   const rt = P.rt ? rtOf(P) : null, my = rt != null && rt !== P.rt;
@@ -331,7 +331,9 @@ function dayOf(P, iso){
     d = {wx: "備用資料", wxN: null, max: null, min: null, amax: null, amin: null, wind: null, pop: null, popN: null, popPrevN: null, rainTxt: false}; }
   // 這地點的氣象署資料舊了：1 天標出來；2 天以上（排程連兩天抓不到）就不用它的降雨機率和風，改用模式（Open-Meteo）的雨量陣風當備用
   const fd = [srcDay(P.src), P.base ? srcDay(P.base) : null].filter(Boolean).sort()[0], ag = fd ? daysBetween(fd, tp(nowMs()).iso) : 0;
-  if (ag >= 1) d.oldFrom = fd;
+  // 早上 6:47 才會抓新的：半夜到清晨看昨天傍晚以後那份就是最新的，不用亮黃字
+  const last = id => String(id).split("+").every(i => { const h = SRC[i] && SRC[i].h; if (!h) return false; const k = Object.keys(h).sort()[0]; return k > fd || k === fd && h[k][0].from >= 18; });
+  if (ag >= 1 && !(ag === 1 && tp(nowMs()).h < 8 && last(P.src) && (!P.base || last(P.base)))) d.oldFrom = fd;
   if (ag >= 2) Object.assign(d, {backup: true, pop: null, popN: null, popPrevN: null, pop3: null, pop3To: null, rainTxt: false, wind: null, wx: "備用資料"});
   return d;
 }
@@ -763,7 +765,8 @@ const ICO = {
   cl: '<svg viewBox="0 0 24 24" class="ic cl"><path d="M7 19h10.5a4.5 4.5 0 0 0 .4-9A6 6 0 0 0 6.4 11.5 3.8 3.8 0 0 0 7 19z" fill="currentColor"/></svg>',
   rn: '<svg viewBox="0 0 24 24" class="ic rn"><path d="M7 14.5h10.5a4.2 4.2 0 0 0 .4-8.4A5.7 5.7 0 0 0 6.6 7.8 3.4 3.4 0 0 0 7 14.5z" fill="var(--mute)"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 17.5l-1 3M12.5 17.5l-1 3M17 17.5l-1 3"/></g></svg>'
 };
-const wxWord = (wx, pop) => /雨|雷/.test(wx || "") || pop >= 60 ? (pop != null && pop < 50 ? "可能雨" : /雷/.test(wx || "") ? "雷雨" : "有雨") : (String(wx || "").match(/晴|多雲|陰|霧/) || ["–"])[0];
+// 和 rainWord 同一把尺：70% 以上才說有雨，不然標題「可能下雨」、下面整排「有雨」
+const wxWord = (wx, pop) => /雨|雷/.test(wx || "") || pop >= 60 ? (pop != null && pop < 50 ? (pop < 30 && !/雷/.test(wx) ? "零星雨" : "可能雨") : /雷/.test(wx || "") ? "雷雨" : pop >= 70 ? "有雨" : "可能雨") : (String(wx || "").match(/晴|多雲|陰|霧/) || ["–"])[0];
 // 「沒雨」也有雨字，不能當成有雨
 const isRain = w => /雨/.test(w) && w !== "沒雨";
 const wxCell = w => `${w === "沒雨" || w === "–" ? "" : ICO[isRain(w) ? "rn" : w === "晴" ? "sun" : w === "多雲" ? "pc" : "cl"]}${w}`;
@@ -776,7 +779,7 @@ function cellsOf(st, P, iso, d){
   const [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), day = x => x.h + 3 > Math.max(sr, from) && x.h < ss;
   if (st) cells = st.b.filter(day).map(x => ({h: x.from, to: x.h + 3, wx: wxWord(x.wx, x.pop), r: x.pop != null ? x.pop + "%" : "–", wet: x.pop >= 30, g: x.g}));
   else { const sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
-    cells = (omDay(P, iso) || []).filter(day).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? "有雨" : x.p >= 0.3 ? "小雨" : sky, p: x.p, g: x.g}));
+    cells = (omDay(P, iso) || []).filter(day).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? (d.pop >= 70 ? "有雨" : "可能雨") : x.p >= 0.3 ? "小雨" : sky, p: x.p, g: x.g}));
     // 分數看的是整段加起來的雨量：每格都只有一點點、加起來卻算有雨時，雨最多的那格要標出來
     const out = cells.filter(c => c.to > OUT[mode][0] && c.h < OUT[mode][1]);
     if (d.pop == null && !out.some(c => isRain(c.wx))) { const top = Math.max(0, ...out.map(c => c.p || 0));
@@ -816,7 +819,8 @@ function detailHtml(P, iso, today, cols){
   const d = r.d, st = d.backup ? null : steady(P, iso, mode), [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), T = tags(P, r, mode, iso), air = (airOf(iso) || {t: []}).t;
   const wgs = st && st.txt ? st.b.filter(x => x.h + 3 > st.a && x.h < st.z && x.g != null).map(x => x.g) : [], wg = wgs.length ? Math.max(...wgs, d.gObs ? d.gust : 0) : null, bt = bestTime(st, P, iso), C = cellsOf(st, P, iso, d);
   // 展望只看建議去的那段，沒有就看整個白天
-  const inBest = bt && bt.ok ? C.cells.filter(c => c.to > st.a && c.h < st.z) : [], words = (inBest.length ? inBest : C.cells).map(c => c.wx);
+  const inBest = bt && bt.ok ? C.cells.filter(c => c.to > st.a && c.h < st.z) : [], vc = inBest.length ? inBest : C.cells, words = vc.map(c => c.wx),
+    sure = vc.some(c => c.wx === "有雨" || c.wx === "雷雨" && parseInt(c.r) >= 70);
   const tmp = tmpOf(P, d);
   const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}% 以下${wg != null ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
   // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
@@ -830,7 +834,7 @@ function detailHtml(P, iso, today, cols){
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
 ${stripHtml(C)}${iso === today && r.lv <= 2 && !late ? `
 <p class="cams"><a href="${RADAR}" target="_blank" rel="noopener noreferrer">出門前看雨雲雷達 ↗</a></p>` : ""}
-${r.lv <= 2 ? adHtml(P, iso, d, words) : ""}
+${r.lv <= 2 ? adHtml(P, iso, d, words, sure) : ""}
 ${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
 <details class="how"><summary>為什麼是 ${r.s} 分</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : capWord(r)}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
