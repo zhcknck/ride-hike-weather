@@ -857,7 +857,7 @@ function render(){
   const sd = ASOF ? daysBetween(ASOF.iso, today) : 99, sb = $("stale");
   sb.hidden = sd < 2; if (sd >= 2) sb.textContent = ASOF ? `預報已經 ${sd} 天沒更新（停在 ${md(ASOF.iso)}），分數只能參考。請到 GitHub Actions 看「抓預報」有沒有失敗。` : "預報資料讀不到，分數只能參考。請到 GitHub Actions 看「抓預報」有沒有失敗。";
   // 每一段不拆行，免得「更新」兩個字單獨掉到下一行
-  mt.innerHTML = !ds.length ? esc(`預報已過期（氣象署 ${t}）。`) : [`氣象署 ${t} 預報`, DATA.om && DATA.om.time ? `雨量陣風 ${DATA.om.time}` : "", age <= 30 ? "每天早上更新" : ASOF ? `已經 ${sd} 天沒更新` : ""].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
+  mt.innerHTML = !ds.length ? esc(`預報已過期（氣象署 ${t}）。`) : [`氣象署 ${t} 預報`, DATA.om && DATA.om.time ? `雨量陣風 ${DATA.om.time}` : "", age <= 30 ? "每天早中晚更新" : ASOF ? `已經 ${sd} 天沒更新` : ""].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
   // 其他路線：點了就加進表格最後一列
   const chip = (m, p) => `<button type="button" data-m="${m}" data-id="${p.id}" aria-pressed="${m === mode && p.id === P.id}">${esc(p.other ? p.name : shortN(p))}</button>`, group = (t, m, L) => L.length ? `<span class="gh">${esc(t)}</span>${L.map(p => chip(m, p)).join("")}` : "";
   $("chips").innerHTML = group("騎車", "bike", PLACES.bike) + [...new Set(mainOf("hike").map(p => p.grp))].map(g => group("爬山・" + (g || "其他"), "hike", mainOf("hike").filter(p => p.grp === g))).join("") + group("爬山・新北", "hike", PLACES.hike.filter(p => p.other));

@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # 早上的預報漏跑或沒抓全就補；補失敗不擋實況，也不每小時寄一次失敗信
+      # 早上的預報漏跑、沒抓全，或中午傍晚有新預報就抓；失敗不擋實況，也不每小時寄一次失敗信
       - run: node scripts/fetch-forecast.mjs --if-stale
         continue-on-error: true
         env:

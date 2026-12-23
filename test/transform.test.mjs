@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
 import {rain, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -86,6 +86,30 @@ test("哪些預報不是今天的", () => {
   assert.deepEqual(staleParts({...G, P}, mm, "2026-12-22"), ["E028"]);
   assert.deepEqual(staleParts({...G, warn: "", warnAt: "2026-12-21"}, mm, "2026-12-22"), ["特報"]);
   assert.equal(staleParts(G, mm, "2026-12-23").length, 18);
+});
+test("中午、傍晚要換新的預報", () => {
+  const mm = {start: "2026-12-22T00:00"}, G = t => ({...F, om: mm, warnAt: "2026-12-22", P: Object.fromEntries(Object.entries(F.P).map(([k, v]) => [k, {...v, h: {...v.h, "日期": t.d ?? "日期 12/22 星期二 12/23 星期三", "時間": `時間 ${t.h} 99:00`}}]))});
+  const n = (h, hour, d) => staleParts(G({h, d}), mm, "2026-12-22", hour).length;
+  assert.deepEqual([n("06:00", 7), n("06:00", 11), n("06:00", 12), n("12:00", 12), n("12:00", 17), n("12:00", 18), n("18:00", 21)], [0, 0, 15, 0, 0, 15, 0]);
+  assert.equal(n("00:00", 21, "日期 12/23 星期三"), 0); // 半夜前抓到的已經從明天起
+});
+test("哪天、幾點由同一個時間算", () => {
+  const mm = {start: "2026-12-22T00:00"}, G = {...F, om: mm, warnAt: "2026-12-22"}, at = t => staleAt(G, mm, Date.parse(`2026-12-22T${t}:00+08:00`)).length;
+  assert.deepEqual([at("07:41"), at("12:41"), at("18:41")], [0, 15, 15]);
+  assert.deepEqual(staleParts({...G, warnMiss: true}, mm, "2026-12-22"), ["特報"]);
+});
+test("重抓時特報失敗：今天的留著、昨天的清掉，都要再試", () => {
+  const T = "2026-12-22", W = "陸上強風特報", old = {warn: W, warnAt: T};
+  assert.deepEqual(nextWarn(old, null, null, T), {warn: W, warnAt: T, warnMiss: true});
+  assert.deepEqual(nextWarn({...old, warnAt: "2026-12-21"}, null, null, T), {warn: "", warnAt: "2026-12-21", warnMiss: true});
+  assert.deepEqual(nextWarn(old, [], null, T), {warn: "", warnAt: T, warnMiss: false}); // 解除了就要消失
+  assert.deepEqual(nextWarn({warn: `低溫特報、${W}`, warnAt: T}, null, [], T).warn, W);
+  assert.deepEqual(nextWarn(null, null, ["低溫特報"], T), {warn: "低溫特報", warnAt: null, warnMiss: true});
+});
+test("中午才抓：白天那格只剩下午，降雨機率取較高的", () => {
+  const w = structuredClone(F.P["6301100"].w), set = (o, v) => ({...o, "降雨機率": ["降雨機率", v, ...cells(o["降雨機率"]).slice(1)].join(" ")});
+  const run = (now, old) => { const a = apiWeek(set(w, now)); for (const e of a.WeatherElement) e.Time[0].StartTime = "2026-12-22T12:00:00+08:00"; return cells(tableWeek(a, "2026-12-22", set(w, old))["降雨機率"])[0]; };
+  assert.deepEqual([run("10%", "90%"), run("60%", "20%"), run("10%", "-")], ["90%", "60%", "10%"]);
 });
 test("低溫特報只看臺北市", () => {
   const now = Date.parse("2026-12-22T07:00:00+08:00"), c = area => ({record: [{info: [{headline: "低溫特報", event: "低溫", expires: "2026-12-23T00:00:00+08:00", area}]}]}), T = /[臺台]北市/;

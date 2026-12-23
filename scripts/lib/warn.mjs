@@ -18,5 +18,11 @@ export function coldNames(rec, now, where){
     Object.values(o).forEach(walk); })(rec);
   return hits.length ? ["低溫特報"] : [];
 }
+// 這次的特報欄位。強風抓失敗時：今天稍早抓到過就留著（中午、傍晚會重抓，不能把還有效的強風弄丟），
+// 記 warnMiss 讓下個小時再試；稍早那份是昨天的就清空，留著會誤扣分
+export function nextWarn(old, wind, cold, today){
+  const keep = !wind && old && old.warnAt === today, names = [...(cold || []), ...(wind || (keep ? String(old.warn || "").split("、").filter(x => !(cold && x === "低溫特報")) : []))].filter(Boolean);
+  return {warn: [...new Set(names)].join("、"), warnAt: wind || keep ? today : (old && old.warnAt) ?? null, warnMiss: !wind};
+}
 export const fetchWarn = async () => warnNames(await cwa("W-C0033-001"), WHERE);
 export const fetchCold = async () => coldNames(await cwa("W-C0033-004"), Date.now(), WHERE);

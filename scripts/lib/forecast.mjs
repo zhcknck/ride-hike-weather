@@ -52,7 +52,9 @@ const WEEK = [["天氣狀況", ["天氣現象"], "Weather", wx], ["最高溫", [
 // 下午才抓時今天白天那格已經不在 API 裡：從上一版 old 補同一天的，沒有才寫「-」，否則整列會錯位
 export function tableWeek(loc, today, old){
   const slot = ms => { const t = taipei(ms); return t.h < 6 ? addDays(t.iso, -1) + "n" : t.iso + (t.h < 18 ? "d" : "n"); };
-  const cols = WEEK.map(([k, names, field, f]) => { const m = new Map(); series(element(loc, ...names), field).forEach(x => m.set(slot(x.s), f(x.v))); return [k, m]; });
+  // 中午抓的，今天白天那格可能只剩下午：降雨機率取早上那版和這版較高的，不然早上下過雨、明天步道濕會看不出來
+  const half = (k, x, v) => { const t = taipei(x.s), o = k === "降雨機率" && t.iso === today && t.h > 6 && t.h < 18 ? oldCell(old, k, t.iso, "d") : null; return parseInt(o) > (parseInt(v) || 0) ? o : v; };
+  const cols = WEEK.map(([k, names, field, f]) => { const m = new Map(); series(element(loc, ...names), field).forEach(x => m.set(slot(x.s), half(k, x, f(x.v)))); return [k, m]; });
   const days = [...new Set([...cols[0][1].keys()].map(k => k.slice(0, 10)))].filter(d => d >= today).sort();
   // 最後一天只有白天或只有晚上也沒關係，缺的格子照樣補「-」
   if (days.length < 5) throw new Error(`${loc.LocationName} 一週表只有 ${days.length} 天`);
