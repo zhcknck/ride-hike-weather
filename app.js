@@ -166,8 +166,10 @@ function viewOf(P, iso, words){
       if (n97 * 2 >= o.length) return {lv: 2, t: "山頂多半在雲裡，看不到風景", sh: "山頂在雲裡"};
       if (n90 * 2 >= o.length || n97) return {lv: 1, t: "山頂雲多，有時看得到、有時被雲蓋住", sh: "山頂雲多"}; } }
   // 和時段表用同一份字，不然表上寫「多雲」、這裡寫「天氣晴」
-  const W = words.filter(x => /晴|雲|陰|霧/.test(x) || isRain(x)), rn = W.filter(isRain).length;
+  const W = words.filter(x => /晴|雲|陰|霧/.test(x) || isRain(x)), rn = W.filter(x => isRain(x) && x !== "零星雨").length;
   if (!W.length) return null;
+  // 只飄一點點，不能說成看不到風景
+  if (!rn && W.includes("零星雨")) return {lv: 1, t: "可能飄點雨，看不看得到要碰運氣"};
   if (rn * 2 >= W.length) return {lv: 2, t: "有雨，看不到什麼風景"};
   if (rn) return {lv: 1, t: "有時有雨，看不看得到要碰運氣"};
   const sn = W.filter(x => /晴/.test(x)).length, ov = W.filter(x => /陰/.test(x)).length;
@@ -699,7 +701,10 @@ function verdict(m, D2){
     const h = m === "bike" && (at(A) || at(B)) ? null : B.r.s - A.r.s >= 10 ? B : A.r.s - B.r.s >= 10 ? A : null;
     return h ? `兩天都可以去，${day(h)}${at(h) ? "的" + at(h) : ""}最好` : `兩天都可以去${!at(A) && !at(B) ? "" : A.P === B.P && at(A) && at(B) ? "，" + at(A) + "最好" : `：${day(A)}${at(A) || "都行"}、${day(B)}${at(B) || "都行"}`}`; }
   if (Math.max(A.r.s, B.r.s) >= 70) { const g = A.r.s >= 70 ? A : B, x = g === A ? B : A; return `${day(g)}去${at(g)}；${day(x)}${say(x)}`; }
-  if (Math.max(A.r.s, B.r.s) >= 50) { const g = A.r.s >= B.r.s ? A : B; return `兩天都不太理想，${day(g)}${at(g) ? "去" + at(g) : ""}勉強可以，${why(g)}`; }
+  if (Math.max(A.r.s, B.r.s) >= 50) { const g = A.r.s >= B.r.s ? A : B, one = x => `${day(x)}${at(x) ? "只能去" + at(x) : "兩條都行"}`;
+    // 騎車兩天都勉強、其中一天只有一條勉強：兩天都要講，不然另一天像是完全不行
+    if (m === "bike" && A.r.lv === 2 && B.r.lv === 2 && (at(A) || at(B))) return `兩天都勉強，${one(A)}、${one(B)}，${why(g)}`;
+    return `兩天都不太理想，${day(g)}${at(g) ? "去" + at(g) : ""}勉強可以，${why(g)}`; }
   // 兩天主因一樣就合起來講，不一樣就各講各的，免得變成「會下雨、可能下雨」
   const a = cs(A), b = cs(B), same = a.filter(c => b.includes(c));
   return `兩天都${A.r.lv === 4 && B.r.lv === 4 ? "別去" : "不建議"}，${a[0] === b[0] ? same.join("、") || "預報不好" : `${day(A)}${a[0] || "預報不好"}、${day(B)}${b[0] || "預報不好"}`}`;
@@ -745,7 +750,11 @@ function cellsOf(st, P, iso, d){
   const [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), day = x => x.h + 3 > Math.max(sr, from) && x.h < ss;
   if (st) cells = st.b.filter(day).map(x => ({h: x.from, to: x.h + 3, wx: wxWord(x.wx, x.pop), r: x.pop != null ? x.pop + "%" : "–", wet: x.pop >= 30, g: x.g}));
   else { const sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
-    cells = (omDay(P, iso) || []).filter(day).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? "有雨" : x.p >= 0.3 ? "小雨" : sky, g: x.g})); }
+    cells = (omDay(P, iso) || []).filter(day).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? "有雨" : x.p >= 0.3 ? "小雨" : sky, p: x.p, g: x.g}));
+    // 分數看的是整段加起來的雨量：每格都只有一點點、加起來卻算有雨時，雨最多的那格要標出來
+    if (d.pop == null && !cells.some(c => isRain(c.wx))) { const out = cells.filter(c => c.to > OUT[mode][0] && c.h < OUT[mode][1]), top = Math.max(0, ...out.map(c => c.p || 0));
+      if (d.mm >= 0.3 && top > 0) out.forEach(c => { if (c.p === top) c.wx = "零星雨"; });
+      else if (d.rainTxt && d.mm != null && d.mm < 0.3) note.push(isRain(d.wxN || "") ? "模式估白天幾乎沒雨，雨多半下在晚上" : "氣象署寫有雨，但模式估白天幾乎沒雨"); } }
   // 今天現在這格：雨量站、實測陣風、特報都已經算進分數，格子要對得上
   const cur = now ? cells.find(c => t0.h >= c.h && t0.h < c.to) : null, rn = cur ? rainNow(P) : null;
   if (rn) { cur.r = /正在下/.test(rn.s) ? "在下" : /剛停/.test(rn.s) ? "剛停" : /可能/.test(rn.s) ? "可能下" : "會下"; cur.wet = cur.now = true;
@@ -931,7 +940,7 @@ function renderNow(cols){
 }
 const NM = {"6301100": "臺北市士林區", "6301200": "臺北市北投區", "6301000": "臺北市內湖區", "6300400": "臺北市中山區", "6300200": "臺北市信義區", "6300500": "臺北市中正區", "6300600": "臺北市大同區", "6300800": "臺北市文山區", "6300900": "臺北市南港區", "E028": "陽明山遊客中心",
   "6502700": "新北市金山區", "6501000": "新北市淡水區", "6502400": "新北市平溪區", "6502600": "新北市貢寮區", "6502900": "新北市烏來區"};
-document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，每天早上 6:47 更新一次。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。空氣品質（AQI，美國標準，來自 CAMS）和紫外線也是 Open-Meteo 的模式推估。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
+document.getElementById("src").innerHTML = `中央氣象署鄉鎮預報與國家公園預報（一條路線經過幾個區，就把那幾區的降雨機率和風取最高）：${Object.keys(DATA.P).map(id => `<a href="${CWA(id)}">${esc(NM[id] || id)}</a>`).join("、")}。資料時間 ${esc(DATA.time)}。<br>一週表（白天／晚上）和逐三小時表都由程式從氣象署開放資料平臺抓取，排在每天早上 6:47，GitHub 忙的時候會晚幾小時。<br>雨量（mm）和陣風來自 <a href="https://open-meteo.com/">Open-Meteo</a>（Weather data by Open-Meteo.com，CC BY 4.0），是數值模式估計，取 ${DATA.om && DATA.om.g ? Object.keys(DATA.om.g).filter(k => !k.includes("+")).length : 0} 個格點；士林→關渡取市區和${DATA.om && DATA.om.g && DATA.om.g.gd ? "關渡" : "淡水河口"}兩格、士林→內湖取市區和內湖兩格，都取較大的。模式陣風比氣象署預報風高 4 級以上，或比附近氣象站實測高 2 級以上，陣風只扣一半；今天實測陣風比模式大，就用實測；資料時間 ${esc(DATA.om ? DATA.om.time : "查不到")}。陣風換算成蒲福風級顯示。空氣品質（AQI，美國標準，來自 CAMS）和紫外線也是 Open-Meteo 的模式推估。<br>起霧（爬山和陽明山上山才算）：今天看氣象署鞍部、陽明山、臺北站的能見度和天氣欄（每小時抓，能見度 1 公里以下或天氣寫「霧」就算）；其他天看 Open-Meteo 900 百帕濕度（約七星山頂高度，只有陽明山）≥97% 的白天時段過半，或氣象署預報天氣寫「霧」。<br>現在雨況裡的「風」是氣象署臺北市自動站的實測風力和陣風級數（<a href="https://www.cwa.gov.tw/V8/C/W/OBS_County.html?ID=63">縣市測站列表</a>），每小時抓一次。路面乾濕由雨量站過去 1、3 小時雨量推估，「1 小時內會不會下」由 Open-Meteo 下一格（1 小時）雨量推估：0.7 mm 以上算會下、0.1 mm 以上算可能下，兩者都不是鏡頭或雷達實況。<br>降雨機率優先用逐三小時表（今天只看還沒過的時段），沒有才用一週表。一週預報的降雨機率只給前三天。日出日落用公式算，和氣象署差一兩分鐘。`;
 // ---- 今天準嗎：一鍵回饋，存在舊版網頁自己的資料庫（獨立網站沒有資料庫，這一列不會出現），之後對帳一起看 ----
 var FB = {db: null, all: {}, busy: false};
 const fbKey = () => `${tp(nowMs()).iso}-${mode}`;
