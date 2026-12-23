@@ -801,7 +801,7 @@ function stripHtml({cells, note, pop}){
   const bike = mode === "bike";
   const row = (t, f, cl = () => "") => `<tr><th scope="row">${t}</th>${cells.map(c => `<td class="${cl(c)}${c.now ? " cur" : ""}">${f(c)}</td>`).join("")}</tr>`;
   const gl = c => c.g == null ? null : bft(c.g);
-  return `<table class="hr"><thead><tr><th scope="col">幾點</th>${cells.map(c => `<th scope="col"${c.now ? ' class="cur"' : ""}>${c.h}–${c.to}</th>`).join("")}</tr></thead><tbody>${row("天氣", c => wxCell(c.wx), c => /有雨|小雨|雷雨/.test(c.wx) ? "r" : "")}${pop ? row("降雨", c => c.r || "–", c => c.wet ? "r" : "") : ""}${row("陣風", c => gl(c) == null ? "–" : gl(c) + "級", c => gl(c) >= (bike ? 8 : 9) ? "x" : gl(c) >= (bike ? 7 : 8) ? "w" : "")}${cells.some(c => /風/.test(c.d || "")) ? row("去程", c => c.d ?? "–") : ""}</tbody></table>${note.length ? `
+  return `<table class="hr"><thead><tr><th scope="col">幾點</th>${cells.map(c => `<th scope="col"${c.now ? ' class="cur"' : ""}>${c.h}–${c.to}</th>`).join("")}</tr></thead><tbody>${row("天氣", c => wxCell(c.wx), c => /有雨|可能雨|小雨|雷雨/.test(c.wx) ? "r" : "")}${pop ? row("降雨", c => c.r || "–", c => c.wet ? "r" : "") : ""}${row("陣風", c => gl(c) == null ? "–" : gl(c) + "級", c => gl(c) >= (bike ? 8 : 9) ? "x" : gl(c) >= (bike ? 7 : 8) ? "w" : "")}${cells.some(c => /風/.test(c.d || "")) ? row("去程", c => c.d ?? "–") : ""}</tbody></table>${note.length ? `
 <p class="lg">${note.map(esc).join("・")}</p>` : ""}`;
 }
 // 最穩時段怎麼講：比最晚出發還晚就不能推薦（照著去會摸黑）；那段真的包含現在、眼前也沒雨，才寫「現在到」
@@ -927,8 +927,9 @@ function renderNow(cols){
   const tm = document.getElementById("nowTm"), ob = new Date(NOW.obs);
   const mins = Math.round((nowMs() - ob.getTime()) / 6e4);
   const [, mo, dd, hh, mi] = NOW.obs.match(/^\d+-(\d+)-(\d+)T(\d+):(\d+)/).map(Number);
-  const old = !(mins <= 90);
-  tm.className = "tm" + (old ? " old" : "");
+  // 21:41 之後到早上 7:41 之間本來就不抓：看的是昨晚最後一次就講不更新，別像壞掉。3 小時內照舊寫幾小時前，更早就停掉的照舊警告；早上留到 9 點，等第一次更新上線
+  const h1 = tp(nowMs()).h, night = mins > 180 && mins < 720 && (h1 >= 20 || h1 < 9) && (hh >= 20 || hh < 6), old = !(mins <= 90);
+  tm.className = "tm" + (old && !night ? " old" : "");
   // 超過 3 小時，左邊那行已經寫「幾小時前的，先別參考」，右邊只放時間（不是今天就加日期）
   const ago = mins >= 2880 ? daysBetween(NOW.obs.slice(0, 10), tp(nowMs()).iso) + " 天" : mins >= 120 ? Math.floor(mins / 60) + " 小時" : mins + " 分鐘", notToday = ob.toLocaleDateString("sv", {timeZone: "Asia/Taipei"}) !== tp(nowMs()).iso;
   tm.textContent = (notToday ? `${mo}/${dd} ` : "") + `${pad(hh)}:${pad(mi)}` + (old && mins <= 180 ? `・可能過期（${ago}前）` : "");
@@ -939,7 +940,8 @@ function renderNow(cols){
   const all = n === 2 ? (mode === "bike" ? "兩條" : "兩座") : n > 10 ? `${n} 座` : CN[n] + (mode === "bike" ? "條" : "座");
   const bad = Ls.filter(([, x]) => x.bad === "r3" || x.bad === "r1"), G = (c, t) => `<span class="seg2"><b class="${c}">${t}</b></span>`, S = t => `<span class="seg2">${t}</span>`;
   const short = P => mode === "bike" ? "往" + P.name.split("→").pop() : P.cn || P.name.split("・").pop();
-  if (mins > 180) sm.innerHTML = G("rn", `${ago}前的資料，`) + G("rn", "先別參考");
+  if (night) sm.innerHTML = G("rn", "半夜不更新，") + G("rn", "早上再看");
+  else if (mins > 180) sm.innerHTML = G("rn", `${ago}前的資料，`) + G("rn", "先別參考");
   else if (!bad.length) {
     const nxAll = Ls.every(([, x]) => x.nx === "不會下"), unk = Ls.filter(([, x]) => x.rain.c === "rn");
     const camDry = Ls.every(([, x]) => x.road === "乾"), dry = Ls.every(([, x]) => x.road === "乾" || x.road === "大致乾");
