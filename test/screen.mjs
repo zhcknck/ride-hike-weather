@@ -14,6 +14,7 @@ const M={原樣:D=>D,
  下午才乾:D=>slots(D,(k,h)=>h>=6&&h<15?{pop:40,wx:"短暫雨"}:{pop:10,wx:"多雲"}),
  下午才雨:D=>slots(D,(k,h)=>h>=15&&h<18?{pop:50,wx:"短暫雨"}:{pop:10,wx:"晴"}),
  早上雨:D=>slots(D,(k,h)=>h>=6&&h<12?{pop:60,wx:"短暫雨"}:{pop:20,wx:"多雲"}),中間小雨:D=>slots(D,(k,h)=>h>=15&&h<18?{pop:40,wx:"多雲"}:{pop:10,wx:"多雲"}),
+ 陣風調重:D=>{slots(D,()=>({pop:0,wx:"晴"}));D.TUNE={...D.TUNE,gScale:1.2};return D},
  整天晴:D=>slots(D,()=>({pop:0,wx:"晴"})),整天雨:D=>slots(D,()=>({pop:90,wx:"雨"})),
  實測大風:D=>{for(const k in D.NOW.wd)if(k!=="at")D.NOW.wd[k]=[5,8];return D},
  模式大風:D=>{for(const g of Object.values(D.DATA.om.g))if(g.g)g.g=g.g.map(()=>12),g.w&&(g.w=g.w.map(()=>2));return D},
@@ -36,8 +37,11 @@ const run=async(m,T)=>{const p=await b.newPage({viewport:{width:320,height:844},
   for(const [m,i,d] of cs){const c=q(`#tbl .c[data-m="${m}"][data-p="${i}"][data-d="${d}"]`);c.click();const row={};document.querySelectorAll(".hr tr").forEach(r=>row[r.children[0].innerText]=[...r.children].slice(1).map(x=>x.innerText.trim()));const ad={};document.querySelectorAll(".ad li").forEach(l=>ad[l.children[0].innerText]=l.children[1].innerText);
    const rw=document.querySelectorAll('#list .row[aria-expanded="true"]'),R0=rw[0],T=s=>R0?.querySelector(s)?.innerText||"";const lst={n:rw.length,d:R0?.dataset.d,under:R0?.nextElementSibling?.id==="dt"&&!q("#dt").hidden,s:T(".pt b"),lb:T(".pt span"),wx:T(".wx").replace(/\s+/g," "),cls:R0?.querySelector(".pt").className||"",rt:[...document.querySelectorAll('#routes [aria-pressed="true"]')].map(x=>x.dataset.p).join()};
    out.push({lst,cell:q(`#tbl .c[data-m="${m}"][data-p="${i}"][data-d="${d}"]`).innerText,id:m+" "+i+" "+d,cls:q(`#tbl .c[data-m="${m}"][data-p="${i}"][data-d="${d}"]`).className,sc:q("#dt .sc").innerText.replace(/\s+/g," "),v:q("#dt .v").innerText,s:[...document.querySelectorAll("#dt .s")].map(x=>x.innerText).join(" "),row,ad,tags:q(".tags")?.innerText||"",lg:q(".lg")?.innerText||"",dryIco:[...document.querySelectorAll(".hr td")].some(x=>x.innerText.trim()==="沒雨"&&x.querySelector(".rn")),why:q(".why").textContent,sub:q("#dt .how .sub").textContent.split("。")[0],whyL:[...document.querySelectorAll(".why li:not(.tot)")].filter(l=>l.children[1]).map(l=>[l.children[0].innerText||l.children[0].textContent,+l.children[1].textContent.replace(/\D/g,"")]),clip:[...document.querySelectorAll(".hr td,.hr th")].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)})}
-  return {out,head:q("#head").innerText.replace(/\s+/g," ")}});
+  // 直接點每天一條：點了展開、再點收起
+  let tog="";for(const x of [...document.querySelectorAll("#list .row")].map(e=>e.dataset.d)){const g=()=>q(`#list .row[data-d="${x}"]`),o=()=>g().getAttribute("aria-expanded")==="true"&&!q("#dt").hidden&&g().nextElementSibling?.id==="dt";if(o())g().click();if(o())tog+=x+"收不起來 ";g().click();if(!o())tog+=x+"打不開 "}
+  return {tog,out,head:q("#head").innerText.replace(/\s+/g," ")}});
  const hm=x=>{const y=x&&x.match(/最晚(?:出發時間)? (\d+):(\d+)/);return y?+y[1]+y[2]/60:null},now=h+ +T.slice(14)/60;
+ if(R.tog)add("每天一條點不開",m+T+R.tog);
  if(/預報不好|undefined|NaN|null/.test(R.head))add("結論沒說清楚",m+T+R.head);
  // 同一天騎車兩條路線差一級以上（可以去／勉強／不建議），結論沒寫是哪條，等於說兩條都一樣
  const bh=(R.head.match(/騎車\s*(.*?)\s*爬山/)||[])[1]||"",lvG=c=>Math.max(1,+c.match(/\bl(\d)/)[1]),mix={};for(const o of R.out)if(o.id.startsWith("bike")){const d=o.id.split(" ")[2];(mix[d]=mix[d]||new Set).add(Math.min(3,lvG(o.cls)))}

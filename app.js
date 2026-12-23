@@ -667,7 +667,7 @@ function plainCause(x){
   if (/路面濕|路濕/.test(s)) return "路面濕";
   if (/步道/.test(t)) return "步道濕";
   if (/強風特報/.test(s)) return "強風";
-  if (/風/.test(s)) return /減半/.test(s) ? "風可能偏大" : p >= 40 ? "風很大" : p <= 5 ? "有點風" : "風大";
+  if (/風/.test(s)) return /減半/.test(s) ? "風可能偏大" : p >= 40 ? "風很大" : p <= 6 ? "有點風" : "風大";
   return s;
 }
 // 沒扣什麼分卻被壓到勉強，是因為其他時段有雨；不講的話結論只剩「預報不好」
