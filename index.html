@@ -49,12 +49,10 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 .dh{display:flex;justify-content:space-between;align-items:center;gap:12px}.dh h2{font-size:22px;font-weight:800;line-height:1.3;margin:0}
 .sc{flex:none;display:flex;align-items:baseline;gap:6px;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700}.sc b{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .v{font-size:17px;font-weight:700;margin-top:10px;line-height:1.45}.s{font-size:14px;color:var(--mute);margin-top:4px}.s.wn,.note.t{color:var(--y)}
-.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:14px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.strip>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-radius:8px}
-.strip>div.dk{opacity:.4}.strip>div.nw2{box-shadow:inset 0 0 0 2px var(--acc)}.strip b{font-size:13px;font-weight:700}
-.ic{width:24px;height:24px;display:block}.ic.sun{color:var(--sun)}.ic.pc,.ic.cl{color:var(--cloud)}.ic.rn{color:var(--acc)}
-.strip span{font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap}.strip span:empty{display:none}
-.strip .r,.lg .r{color:var(--acc)}.strip .g,.strip .d,.lg .g{color:var(--mute)}.strip .g.w,.lg .g.w{color:var(--y)}.strip .g.x,.lg .g.x{color:var(--r)}
+.hr{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.hr th,.hr td{padding:6px 0;text-align:center;font-weight:700;white-space:nowrap}.hr th:first-child{width:3em;text-align:left;font-size:13px;font-weight:400;color:var(--mute)}.hr thead th{font-size:13px;font-weight:400;color:var(--mute)}
+.ic{width:28px;height:28px;display:block;margin:0 auto}.ic.sun{color:var(--sun)}.ic.pc,.ic.cl{color:var(--cloud)}.ic.rn{color:var(--acc)}
+.hr .r{color:var(--acc)}.hr .w{color:var(--y)}.hr .x{color:var(--r)}.hr .cur{background:var(--soft)}
 .lg{font-size:12px;color:var(--mute);margin-top:6px}
 .ad{margin:12px 0 0;padding:0;list-style:none;font-size:15px}.ad li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;padding:3px 0;align-items:baseline}.ad b{font-size:13px;font-weight:400;color:var(--mute)}
 .ad .gd{color:var(--g)}.ad .wn{color:var(--y)}.ad .bd{color:var(--r)}
@@ -128,7 +126,7 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <li><b>對帳：</b>每天記下當天預測和雨量站、測站陣風實測，「資料來源・猜得準不準」顯示最近 7 天猜對幾次；每天也記下接下來週六日的預報，週末過後對上實測，看週間看到的週末分數準不準。某地方的模式陣風最近 7 天平均多估 1.5 級以上，那裡的陣風也只扣一半。</li>
 <li><b>最上面的結論：</b>平日看這個週末：哪天去、去哪、另一天為什麼不行（70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去）；週六看當天和週日；週六傍晚起只看週日；週日傍晚起看下個週末。從週一起每天記下看到的週末分數，幾天內上下超過 15 分，點那格會提醒跳動大、週五再看。</li>
 <li id="tuneLi"></li>
-<li><b>出門小幫手（不算分）：</b>點那一格會看到。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段卡逐格標出去程逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
+<li><b>出門小幫手（不算分）：</b>點那一格會看到。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，2 級以下算風小；時段表的「去程」列寫逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風 4 級以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。展望：陽明山的山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
 <li><b>空氣和紫外線（不算分）：</b>在「為什麼是幾分」裡。空氣取 7–17 時最差的 AQI，超過 100 才提醒；紫外線取當天最高，6 以上才提醒。都是 Open-Meteo 模式推估，整個台北用同一個數字，不是測站實測；空氣只估得到前 4 天左右。</li>
 <li><b>河濱封閉：</b>大雨或颱風時河濱常會管制，這頁查不到封閉狀態，下雨天出門前先看臺北市水利處公告。</li>
 </ul>
