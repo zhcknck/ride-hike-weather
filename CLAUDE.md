@@ -11,7 +11,8 @@ last-verified: 2026-12-22
 
 ## 測試與部署
 - 驗收：`node --test test/transform.test.mjs`；`node test/parity.mjs 舊頁面.html`（不同 0 組）。
-- 上線前 pages.yml 會跑單元測試和 `node test/site.mjs`，不過就不部署。
+- 上線前 pages.yml 會跑單元測試和 `node test/site.mjs`；推送時再跑 `test/screen.mjs`（造各種天氣，逐格找畫面文字的矛盾）。不過就不部署。
+- 使用者抓到畫面矛盾：先在 `test/screen.mjs` 補規則、確認抓得到，再修。
 - 部署：main 有新 commit 上 GitHub 就上線（pages.yml）；抓資料的 workflow 也會部署。
 
 ## 危險區

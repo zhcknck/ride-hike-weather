@@ -10,7 +10,27 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  # 改版面或程式才跑；每小時的資料更新不跑，免得瀏覽器裝不起來就連資料都停更
+  # 和部署分開：這裡要裝外部套件，不給部署權限
+  screen:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+      - run: PW_DIR="$RUNNER_TEMP/pw" node test/screen.mjs
   deploy:
+    needs: screen
+    if: ${{ !cancelled() && (needs.screen.result == 'success' || needs.screen.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
