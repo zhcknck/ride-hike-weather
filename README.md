@@ -31,13 +31,22 @@ gh workflow run check.yml     # 驗收：抽 20 個數字和氣象署 API 原始
 | 抓預報 `forecast.yml` | 每天 06:47 | 氣象署鄉鎮與國家公園預報、特報、Open-Meteo、三模式雨量、空氣品質和紫外線（只顯示不算分）；記下今天和週末的預測 |
 | 抓實況 `now.yml` | 每小時 07:41–21:41 | 雨量 20 站、風 10 站、能見度 3 站、下一格雨量；08–18 時記進對帳 |
 | 每週調整 `tune.yml` | 每週日 20:37 | 比對最近 4 個週末，偏差明確才調扣分；調過一次要等 4 週 |
+| 接力 `relay.yml` | 每 55 分鐘一棒 | 07–21 點叫「抓實況」，週日 21 點多叫「每週調整」，再排下一棒 |
 | 部署網站 `pages.yml` | 推到 main 或上面三個跑完 | 上線 |
 
 GitHub 的排程常會晚幾分鐘到幾十分鐘，偶爾整次漏跑；「抓實況」每次都會檢查，預報不是今天的就順便補抓。某個來源失敗時保留舊資料、其他照常更新，該次 workflow 會變紅並寄信給你。
 
-### GitHub 的排程不準時：用 Cloudflare 幫忙按
+### 接力：補 GitHub 排程的漏跑
 
-GitHub 的排程會遲到也會漏跑（2026-12-23 第一次自己動：06:47 的預報 10:57 才跑，每小時的實況到 13:22 只跑了一次），所以另外用 Cloudflare Workers 免費定時去按「Run workflow」。兩邊同時有跑也沒關係，會排隊。
+GitHub 的排程會遲到也會漏跑（2026-12-23 第一次自己動：06:47 的預報 10:57 才跑，每小時的實況到 13:22 只跑了一次），所以 `relay.yml` 自己接力。免費、不用權杖。
+
+- 等待靠環境 `relay` 的 wait timer（Settings → Environments → relay → Wait timer 55 分鐘）。這個環境不見或等不到 50 分鐘，接力會變紅停下。
+- 第一次要手動開始：`gh workflow run relay.yml`。之後斷了，備援排程會重新接上。
+- 要停：Actions → 接力 → Disable workflow。
+
+### 接力也不行時才需要：Cloudflare
+
+用 Cloudflare Workers 免費定時去按「Run workflow」。兩邊同時有跑也沒關係，會排隊。
 
 1. **GitHub 權杖**：<https://github.com/settings/personal-access-tokens/new>。Repository access 選 Only select repositories → 只勾 `ride-hike-weather`；Permissions → Repository permissions → **Actions：Read and write**，其他都不要開。
 2. **Cloudflare**（免費方案，不用綁卡）：Workers & Pages → 建一個 Worker，把 `cloudflare/worker.js` 整份貼進去 → Deploy。

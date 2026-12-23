@@ -1,4 +1,4 @@
-// GitHub 自己的定時不可靠（會遲到、會漏跑，2026-12-23 實測），改由 Cloudflare 免費定時去按「Run workflow」。
+// GitHub 自己的定時不可靠（會遲到、會漏跑，2026-12-23 實測），先用 relay.yml 接力；接力也不行時才用這支，由 Cloudflare 免費定時去按「Run workflow」。
 // 這支只會叫 GitHub 開工，不碰氣象資料，也沒有對外網頁。
 // 需要一個 Secret：GH_TOKEN（fine-grained 權杖，只開這個 repo 的 Actions 讀寫）。權杖不能寫進這個檔。
 const REPO = "zhcknck/ride-hike-weather";

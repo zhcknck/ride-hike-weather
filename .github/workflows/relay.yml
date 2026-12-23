@@ -1,0 +1,35 @@
+name: 接力
+# GitHub 的定時會遲到、會漏跑，所以自己接力：等 55 分鐘 → 叫「抓實況」→ 再排下一棒。
+# 等待靠環境 relay 的 wait timer，不佔機器、不用另外的權杖。要停：Actions → 接力 → Disable workflow。
+on:
+  schedule:
+    - cron: "17 */3 * * *" # 只是備援：斷棒時重新接上，沒斷就會被下一棒取代
+  workflow_dispatch:
+permissions: {}
+# 同時只留一棒在等，才不會越接越多
+concurrency:
+  group: relay
+  cancel-in-progress: false
+jobs:
+  next:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: relay
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # 環境不見時 GitHub 會自動建一個沒有等待的，沒擋住就會不停狂跑
+      - name: 確認真的有等
+        run: |
+          w=$(gh api "repos/$GH_REPO/environments/relay" --jq '[.protection_rules[] | select(.type == "wait_timer") | .wait_timer] | max // 0')
+          [ "$w" -ge 50 ] || { echo "::error::環境 relay 的等待只有 ${w} 分鐘，停止接力，設定方法看 README"; exit 1; }
+      # 先排下一棒，後面叫不動也不會斷
+      - run: gh workflow run relay.yml --ref main
+      - name: 白天抓實況，週日晚上加每週調整
+        run: |
+          h=$((10#$(TZ=Asia/Taipei date +%H))); d=$(TZ=Asia/Taipei date +%u)
+          if [ "$h" -ge 7 ] && [ "$h" -le 21 ]; then gh workflow run now.yml --ref main; else echo "半夜不抓"; fi
+          if [ "$d" = 7 ] && [ "$h" = 21 ]; then gh workflow run tune.yml --ref main; fi
