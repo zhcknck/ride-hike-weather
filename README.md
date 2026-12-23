@@ -35,6 +35,17 @@ gh workflow run check.yml     # 驗收：抽 20 個數字和氣象署 API 原始
 
 GitHub 的排程常會晚幾分鐘到幾十分鐘，偶爾整次漏跑；「抓實況」每次都會檢查，預報不是今天的就順便補抓。某個來源失敗時保留舊資料、其他照常更新，該次 workflow 會變紅並寄信給你。
 
+### GitHub 的排程沒動靜時：用 Cloudflare 幫忙按
+
+2026-12-22 上線後 GitHub 的排程一次都沒觸發過，所以另外用 Cloudflare Workers 免費定時去按「Run workflow」。兩邊同時有跑也沒關係，會排隊。
+
+1. **GitHub 權杖**：<https://github.com/settings/personal-access-tokens/new>。Repository access 選 Only select repositories → 只勾 `ride-hike-weather`；Permissions → Repository permissions → **Actions：Read and write**，其他都不要開。
+2. **Cloudflare**（免費方案，不用綁卡）：Workers & Pages → 建一個 Worker，把 `cloudflare/worker.js` 整份貼進去 → Deploy。
+3. 該 Worker 的 Settings → Variables and Secrets → Add → 類型選 **Secret**，名稱 `GH_TOKEN`，值貼權杖 → Deploy。
+4. Settings → Triggers → Cron Triggers，加三個：`47 22 * * *`、`41 0-13,23 * * *`、`37 12 * * SUN`。最慢 15 分鐘生效。
+
+權杖只放在 Cloudflare 的 Secret。到期要重做第 1、3 步；到期後網站會停更，頁面最上面會出現「預報已經幾天沒更新」。
+
 ## 資料檔
 
 `forecast.json` 預報、`mm.json` 三模式雨量、`now.json` 實況、`verify.json` 對帳（預測 15 天、實測 8 天、週末 35 天）、`tune.json` 扣分旋鈕。
