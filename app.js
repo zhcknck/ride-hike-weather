@@ -70,6 +70,12 @@ function mergeSrc(ids){
     return {...x, wx: rainy(o.map(y => y.wx)), pop: mxAll(o.map(y => y.pop)), wind: mxAll(o.map(y => y.wind))}; }); }
   return k;
 }
+// 有起點區（base）的路線：逐三小時的降雨也取兩邊較高的，跟一週表一樣；風和溫度照原本的（2026-12-24 使用者同意）
+const HB = {};
+function hourOf(P){
+  const h = SRC[P.src] && SRC[P.src].h, g = P.base && SRC[P.base] && SRC[P.base].h; if (!h || !g) return h;
+  return HB[P.id] = HB[P.id] || Object.fromEntries(Object.entries(h).map(([iso, b]) => [iso, b.map(x => { const y = (g[iso] || []).find(z => z.h === x.h); return y ? {...x, wx: rainy([x.wx, y.wx]), pop: mx(x.pop, y.pop)} : x; })]));
+}
 // Open-Meteo 多個格點：每格雨量和陣風取最大
 function mergeOm(keys){
   const G = DATA.om && DATA.om.g, k = keys.join("+"); if (!G || G[k]) return k;
@@ -347,13 +353,13 @@ function dayOf0(P, iso){
   const prevI = addDay(iso, -1), pv = W[prevI], pb = B ? SRC[P.base].w[prevI] : null;
   // 山比預報點高：每高 100 公尺約冷 0.6°C，P.dT 是步道平均高度換算的差
   const T = v => v == null ? v : v + (P.dT || 0);
-  return {wx: x.wx[0], wxN: x.wx[1], max: T(x.max[0]), min: T(x.min[0]), amax: T(x.amax[0]), amin: T(x.amin[0]), wind: x.wind[0],
+  return {wx: x.wx[0], wxT: B ? rainy([x.wx[0], B.wx[0]]) : null, wxN: x.wx[1], max: T(x.max[0]), min: T(x.min[0]), amax: T(x.amax[0]), amin: T(x.amin[0]), wind: x.wind[0],
     pop: B ? mx(x.pop[0], B.pop[0]) : x.pop[0], popN: x.pop[1], popPrevN: pv ? (pb ? mx(pv.pop[1], pb.pop[1]) : pv.pop[1]) : mx(lastOf("p", P.src, prevI), lastOf("p", P.base, prevI)),
     rainTxt: /雨/.test(x.wx[0] + (B ? B.wx[0] : "")), ...pop3(P, iso)};
 }
 // 一週預報沒給降雨機率時，改用逐三小時表白天那幾格的最高值
 function pop3(P, iso){
-  const H = SRC[P.src] && SRC[P.src].h, b = H && H[iso]; if (!b) return {};
+  const H = hourOf(P), b = H && H[iso]; if (!b) return {};
   const [sr, ss] = sun(iso, ...P.ll), t0 = tp(nowMs()), from = iso === t0.iso ? t0.h : 0;
   const v = b.filter(x => x.h + 3 > Math.max(sr, from) && x.h < ss && x.pop != null);
   if (v.length < (from ? 1 : 2)) return {};
@@ -475,11 +481,11 @@ function score(P, iso, mode){
     const [oa, oz] = OUT[mode], os = omSpan(P, iso, oa, oz), m = os ? os.mm : null, nadd = (t, p, s, r) => add(t, Math.round(p * TUNE.nopScale), s, r);
     const brief = d.rainTxt && /短暫|局部|午後/.test(d.wx || ""), sunny = !d.rainTxt && /晴/.test(d.wx || ""), W = (x, y) => bike ? x : y, hr = `出門時段（${oa}–${oz} 時）`;
     // 說法只有三級，跟扣分一一對應：可能下雨／可能有短暫雨／可能有零星雨
-    if (m == null) { if (d.rainTxt) nadd(`降雨機率查不到，預報「${d.wx}」`, brief ? W(40, 20) : W(60, 35), brief ? "可能有短暫雨" : "可能下雨", 1);
+    if (m == null) { if (d.rainTxt) nadd(`降雨機率查不到，預報「${wxOf(d)}」`, brief ? W(40, 20) : W(60, 35), brief ? "可能有短暫雨" : "可能下雨", 1);
       else nadd(bike ? "降雨機率查不到，無法確認路面" : "降雨機率查不到", W(35, 10), "降雨查不到", 1); }
-    else if (m >= 2) nadd(`降雨機率查不到，模式估${hr}雨 ${m} mm${d.rainTxt ? `，預報「${d.wx}」` : ""}`, W(60, 35), "可能下雨", 1);
-    else if (m >= 0.3) nadd(`降雨機率查不到，模式估${hr}零星雨 ${m} mm${d.rainTxt ? `，預報「${d.wx}」` : ""}`, W(40, 20), "可能有短暫雨", 1);
-    else if (d.rainTxt) nadd(`降雨機率查不到，預報「${d.wx}」，但模式估${hr}幾乎沒雨（雨多半在晚上或半夜）`, brief ? W(25, 10) : W(30, 15), "可能有零星雨", 1);
+    else if (m >= 2) nadd(`降雨機率查不到，模式估${hr}雨 ${m} mm${d.rainTxt ? `，預報「${wxOf(d)}」` : ""}`, W(60, 35), "可能下雨", 1);
+    else if (m >= 0.3) nadd(`降雨機率查不到，模式估${hr}零星雨 ${m} mm${d.rainTxt ? `，預報「${wxOf(d)}」` : ""}`, W(40, 20), "可能有短暫雨", 1);
+    else if (d.rainTxt) nadd(`降雨機率查不到，預報「${wxOf(d)}」，但模式估${hr}幾乎沒雨（雨多半在晚上或半夜）`, brief ? W(25, 10) : W(30, 15), "可能有零星雨", 1);
     else nadd(`降雨機率查不到，模式估${hr}幾乎沒雨${sunny ? `，預報「${d.wx}」` : ""}`, W(sunny ? 10 : 20, sunny ? 0 : 5), "沒降雨機率", 1);
     cap = Math.min(cap, 84);
   }
@@ -595,7 +601,7 @@ function prevWet(P, iso){
   return (pn != null && pn >= 50) || (nm != null && nm >= 1);
 }
 function steady(P, iso, mode){
-  const H = SRC[P.src] && SRC[P.src].h, b = H && H[iso]; if (!b) return null; b.iso = iso;
+  const H = hourOf(P), b = H && H[iso]; if (!b) return null; b.iso = iso;
   const [sr, ss] = sun(iso, ...P.ll), lim = mode === "bike" ? 3 : 4, glim = mode === "bike" ? 10.8 : 13.9;
   const o = omDay(P, iso); b.forEach(x => { const m = o && o.find(y => y.h === x.h); x.mm = m ? m.p : null; x.g = m ? m.g : null; });
   // 自行車：前一晚下過雨，早上路還濕，最穩時段從 10 點起算
@@ -749,7 +755,8 @@ function routesHtml(cols){
 const rg = (a, b) => a === b ? `${a ?? "–"}` : (a ?? 0) < 0 || (b ?? 0) < 0 ? `${a ?? "–"} 到 ${b ?? "–"}` : `${a ?? "–"}–${b ?? "–"}`;
 const tmpOf = (P, d) => d.min == null && d.max == null ? "溫度查不到" : `${P.dT ? "山上約 " : ""}${rg(d.min, d.max)}°C・體感 ${rg(d.amin, d.amax)}°`;
 // 氣象署沒有這天的天氣時老實講；雨由主因和時段表說，這裡再估一次會和它們對不上
-const wxOf = d => !d.wx || d.wx === "備用資料" ? "沒有天氣預報" : d.wx;
+// wxT：起點區有雨就寫起點區的，不然會「多雲」又「會下雨」；只給人看，算分照 wx
+const wxOf = d => !d.wx || d.wx === "備用資料" ? "沒有天氣預報" : d.wxT || d.wx;
 const nws = L => L.filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
 // 每天一條：日期、天氣、主因、分數
 function dayHtml(P, D, today){
@@ -798,7 +805,7 @@ function cellsOf(st, P, iso, d){
   } else if (est.length && d.pop > 10 && !d.popS && !own) {
     // 分數照氣象署整天的降雨機率扣，這裡畫的是模式：兩邊差太多就照氣象署標在模式雨最多的那格，並寫出來。
     // 今天被「正在下雨」改過的降雨機率（popS）不算氣象署說的
-    const none = dry(), w = wxWord(d.wx, d.pop);
+    const none = dry(), w = wxWord(d.wxT || d.wx, d.pop);
     if ((d.pop >= 70 ? !cells.some(c => /有雨|雷雨/.test(c.wx)) : none) && isRain(w)) mark(est, w);
     if (none) note.push(`氣象署說降雨 ${d.pop}%，但模式估白天幾乎沒雨`);
   }

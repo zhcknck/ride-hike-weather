@@ -1,5 +1,5 @@
 // 把 data/forecast.json 的表反組成官方規格的 API JSON，再轉回來，要和原表一字不差。
-import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
+import {boot} from "../scripts/lib/engine.mjs"; import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation, lastNight} from "../scripts/lib/forecast.mjs";
 import {rain, rainRetry, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
 import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
@@ -182,4 +182,11 @@ test("換新預報時留下昨晚的雨", () => {
   // 再過一天，前天的不能留
   assert.deepEqual(lastNight(next, "2026-12-25"), {day: "2026-12-24", p: {A: 10}, om: {gd: 3.5}});
   assert.deepEqual(lastNight({P: {}, last: a}, "2026-12-26"), {day: "2026-12-25", p: {}, om: {}});
+});
+test("陽明山上山：逐三小時的降雨也取士林和陽明山較高的", () => {
+  const at = Date.parse("2026-12-22T07:00:00+08:00"), run = (hill, town) => { const D = structuredClone(F);
+    for (const [id, v] of [["E028", hill], ["6301100", town]]) for (const t of [D.P[id].h, D.P[id].w]) t["降雨機率"] = t["降雨機率"].replace(/\d+%/g, v + "%");
+    const X = boot({DATA: D, MM: null, NOW: null, TUNE: {rkBike: 1.5, rkHike: 1.1, nopScale: 1, gScale: 1}, VERIFY: {p: {}, o: {}, w: {}}}, at), one = (m, k) => X.score(X.PLACES[m].find(p => p.id === k), "2026-12-23", m).d.pop;
+    return [one("bike", "up"), one("hike", "qx")]; };
+  assert.deepEqual(run(10, 90), [90, 10]); assert.deepEqual(run(90, 10), [90, 90]); assert.deepEqual(run(20, 20), [20, 20]); // 七星山只看陽明山，不能跟著變
 });
