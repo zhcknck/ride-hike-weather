@@ -36,10 +36,8 @@ export function randomCase(n, FIX){
       const h0 = +P.h["時間"].split(" ")[1].slice(0, 2), b0 = Math.floor(h0 / 3), H = [], three = i => H[i] = H[i] || (() => { const b = at(Math.floor((b0 + i) / 8)), p = pop(b); return {p, w: wx(b, p)}; })();
       redo(P.h, "天氣狀況", (v, i) => "天氣圖示，" + three(i).w); redo(P.h, "降雨機率", (v, i) => three(i).p + "%");
       // 一週表：白天、晚上各一格，後幾天本來就沒有降雨機率（-）
-      // 風最多給 4 級：再大會碰到 screen.mjs「說風大、表上風小」那條規則，它還不認得表下新寫的「氣象署預報風 N 級」。
-      // 改既有規則要使用者點頭，還沒問到之前先不測 5 級以上（2026-12-24）
       const W = [], half = i => W[i] = W[i] || (() => { const b = at(Math.floor(i / 2)), p = pop(b); return {p, w: wx(b, p)}; })();
-      redo(P.w, "天氣狀況", (v, i) => "天氣圖示，" + half(i).w); redo(P.w, "降雨機率", (v, i) => v === "-" ? v : half(i).p + "%"); redo(P.w, "蒲福風級", (v, i) => { const x = Math.min(4, bft(at(Math.floor(i / 2)).gust * (.3 + r() * .4))); return x <= 1 ? "≤1" : x; });
+      redo(P.w, "天氣狀況", (v, i) => "天氣圖示，" + half(i).w); redo(P.w, "降雨機率", (v, i) => v === "-" ? v : half(i).p + "%"); redo(P.w, "蒲福風級", (v, i) => { const x = bft(at(Math.floor(i / 2)).gust * (.3 + r() * .4)); return x <= 1 ? "≤1" : x; });
     }
     for (const g of Object.values(D.DATA.om.g)) { const b = i => at(Math.floor(i / 8));
       if (g.p) g.p = g.p.map((v, i) => r() * 100 < b(i).base + 5 ? Math.round(r() * r() * 60) / 10 : 0);

@@ -319,8 +319,9 @@ function rainNow(P){
   if (nx === "可能下") return {p: 50, txt: `模式推估（${NOW.radar.at}）1 小時內可能下`, s: "1 小時內可能下雨"};
   return null;
 }
+// 只算今天的：昨晚的雨過了半夜還扣今天，幾小時後又自己消失，分數會跳（2026-12-24 使用者同意）。前一晚的雨由 prevWet 看預報扣，但早上換新預報後就沒有昨晚的資料，扣不到
 function nowWet(P){
-  if (!(nowAge() <= 3)) return false;
+  if (!(nowAge() <= 3) || tp(new Date(NOW.obs).getTime()).iso !== tp(nowMs()).iso) return false;
   const s = stNow(P), cm = camOf(P);
   return !!(s && s.wet) || !!(cm && cm.road === "濕");
 }
@@ -807,9 +808,9 @@ function cellsOf(st, P, iso, d){
   // 天還沒亮、或預報表的起點比現在晚，表上沒有「現在」這欄，但最新實況已經算進分數：寫在下面，不然結論說在下雨、整排卻沒雨
   else if (pre && rn) note.push(`${/正在下/.test(rn.s) ? "現在" : ""}${rn.s}${dry() ? "，但預報白天幾乎沒雨" : ""}`);
   if (d.gObs && (cur ? d.gust > (cur.g ?? 0) : pre)) { if (cur) { cur.g = d.gust; cur.now = true; } note.push(`附近實測陣風 ${bft(d.gust)} 級`); }
-  // 風是照氣象署的平均風扣的，模式陣風卻比它還小
+  // 風是照氣象署的平均風扣的，模式陣風卻沒比它大（陣風本來該比平均風大）
   const gs = cells.map(c => bft(c.g)).filter(v => v != null);
-  if (d.wind >= 4 && gs.length && Math.max(...gs) < d.wind) note.push(`氣象署預報風 ${d.wind} 級，比模式估的陣風大`);
+  if (d.wind >= 4 && gs.length && Math.max(...gs) <= d.wind) note.push(`氣象署預報風 ${d.wind} 級，模式估的陣風偏小`);
   if (now && warnToday() && /強風/.test(DATA.warn) && (bike || P.hi)) note.push("今天有強風特報，陣風可能到 8 級");
   if (!full) note.push(part ? `${last} 時後還沒有逐時預報${est.length ? "，用模式估的" : ""}` : d.backup ? "用模式估的" : "這天還沒有逐時預報，用模式估的");
   if (bike) for (const c of cells) { const w = legWind(P, iso, c.h); c.d = w && (w === "小" ? "不明顯" : w.replace(/^去(.)$/, "$1風")); }
