@@ -31,5 +31,6 @@ jobs:
       - name: 白天抓實況，週日晚上加每週調整
         run: |
           h=$((10#$(TZ=Asia/Taipei date +%H))); d=$(TZ=Asia/Taipei date +%u)
-          if [ "$h" -ge 7 ] && [ "$h" -le 21 ]; then gh workflow run now.yml --ref main; else echo "半夜不抓"; fi
+          # 6 點就開始：一棒 55 分鐘，7 點才開始的話，早起出門只看得到半夜的預報
+          if [ "$h" -ge 6 ] && [ "$h" -le 21 ]; then gh workflow run now.yml --ref main; else echo "半夜不抓"; fi
           if [ "$d" = 7 ] && [ "$h" = 21 ]; then gh workflow run tune.yml --ref main; fi

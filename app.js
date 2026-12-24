@@ -927,8 +927,8 @@ function renderNow(cols){
   const tm = document.getElementById("nowTm"), ob = new Date(NOW.obs);
   const mins = Math.round((nowMs() - ob.getTime()) / 6e4);
   const [, mo, dd, hh, mi] = NOW.obs.match(/^\d+-(\d+)-(\d+)T(\d+):(\d+)/).map(Number);
-  // 21:41 之後到早上 7:41 之間本來就不抓：看的是昨晚最後一次就講不更新，別像壞掉。3 小時內照舊寫幾小時前，更早就停掉的照舊警告；早上留到 9 點，等第一次更新上線
-  const h1 = tp(nowMs()).h, night = mins > 180 && mins < 720 && (h1 >= 20 || h1 < 9) && (hh >= 20 || hh < 6), old = !(mins <= 90);
+  // 晚上 22 點到早上 6 點之間本來就不抓：看的是昨晚最後一次就講不更新，別像壞掉。3 小時內照舊寫幾小時前，更早就停掉的照舊警告；早上留到 9 點，等第一次更新上線
+  const h1 = tp(nowMs()).h, night = mins > 180 && mins < 720 && (h1 >= 20 || h1 < 9) && (hh >= 20 || hh < 5), old = !(mins <= 90);
   tm.className = "tm" + (old && !night ? " old" : "");
   // 超過 3 小時，左邊那行已經寫「幾小時前的，先別參考」，右邊只放時間（不是今天就加日期）
   const ago = mins >= 2880 ? daysBetween(NOW.obs.slice(0, 10), tp(nowMs()).iso) + " 天" : mins >= 120 ? Math.floor(mins / 60) + " 小時" : mins + " 分鐘", notToday = ob.toLocaleDateString("sv", {timeZone: "Asia/Taipei"}) !== tp(nowMs()).iso;
