@@ -2,7 +2,7 @@
 // 每一塊各自失敗各自保留舊資料；鄉鎮是一個一個保留，頁面會標出「預報是 X/X 的」。
 import {readData, writeData, cwa, cwaFile, report, taipei} from "./lib/util.mjs";
 import {TOWNS, PARK, ALL_IDS} from "./lib/places.mjs";
-import {findLocation, table3h, tableWeek} from "./lib/forecast.mjs";
+import {findLocation, table3h, tableWeek, lastNight} from "./lib/forecast.mjs";
 import {fetchOm, fetchMm, fetchAir} from "./lib/openmeteo.mjs";
 import {fetchWarn, fetchCold, nextWarn} from "./lib/warn.mjs";
 import {boot, loadAll, predict} from "./lib/engine.mjs";
@@ -14,7 +14,7 @@ const now = Date.now(), today = taipei(now).iso, problems = [], old = readData("
 if (process.argv.includes("--if-stale")) { const s = staleAt(old, readData("mm"), now);
   if (!s.length) { console.log("預報是最新的，不用補抓"); process.exit(0); } console.log(`補抓預報，不是最新的：${s.join("、")}`); }
 const attempt = async (name, f) => { try { return await f(); } catch (e) { problems.push(`${name}：${e.message}`); return null; } };
-const out = {...old, P: {...old.P}};
+const out = {...old, P: {...old.P}, last: lastNight(old, today)};
 
 const groups = [...Object.values(TOWNS).map(g => ({...g, items: Object.entries(g.list)})), {...PARK, items: [[PARK.id, PARK.match]]}];
 let start = null;

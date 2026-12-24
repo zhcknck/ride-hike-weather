@@ -110,9 +110,12 @@ function omSpan(P, iso, a, z){
   if (!v.length) return null;
   return {mm: sum(v), g: Math.max(...v.map(x => x.g)), n: v.length};
 }
+// 換新預報後就沒有昨天的資料：昨晚的用換版時留下來的（DATA.last，2026-12-24 使用者同意補進分數）
+const lastOf = (f, key, iso) => DATA.last && DATA.last.day === iso && key ? String(key).split("+").reduce((m, k) => mx(m, DATA.last[f][k]), null) : null;
 // 前一晚 18 時到當天 6 時的雨量
 function omNight(P, iso){
-  const a = omDay(P, addDay(iso, -1)), b = omDay(P, iso); if (!a || !b) return null;
+  const prev = addDay(iso, -1), a = omDay(P, prev), b = omDay(P, iso), l = a ? null : lastOf("om", P.om, prev); if (!b || !a && l == null) return null;
+  if (!a) return Math.round((l + sum(b.filter(x => x.h < 6))) * 10) / 10;
   return sum(a.filter(x => x.h >= 18).concat(b.filter(x => x.h < 6)));
 }
 
@@ -319,7 +322,7 @@ function rainNow(P){
   if (nx === "可能下") return {p: 50, txt: `模式推估（${NOW.radar.at}）1 小時內可能下`, s: "1 小時內可能下雨"};
   return null;
 }
-// 只算今天的：昨晚的雨過了半夜還扣今天，幾小時後又自己消失，分數會跳（2026-12-24 使用者同意）。前一晚的雨由 prevWet 看預報扣，但早上換新預報後就沒有昨晚的資料，扣不到
+// 只算今天的：昨晚的雨過了半夜還扣今天，幾小時後又自己消失，分數會跳（2026-12-24 使用者同意）。前一晚的雨由 prevWet 看預報扣，換版後用 DATA.last
 function nowWet(P){
   if (!(nowAge() <= 3) || tp(new Date(NOW.obs).getTime()).iso !== tp(nowMs()).iso) return false;
   const s = stNow(P), cm = camOf(P);
@@ -345,7 +348,7 @@ function dayOf0(P, iso){
   // 山比預報點高：每高 100 公尺約冷 0.6°C，P.dT 是步道平均高度換算的差
   const T = v => v == null ? v : v + (P.dT || 0);
   return {wx: x.wx[0], wxN: x.wx[1], max: T(x.max[0]), min: T(x.min[0]), amax: T(x.amax[0]), amin: T(x.amin[0]), wind: x.wind[0],
-    pop: B ? mx(x.pop[0], B.pop[0]) : x.pop[0], popN: x.pop[1], popPrevN: pv ? (pb ? mx(pv.pop[1], pb.pop[1]) : pv.pop[1]) : null,
+    pop: B ? mx(x.pop[0], B.pop[0]) : x.pop[0], popN: x.pop[1], popPrevN: pv ? (pb ? mx(pv.pop[1], pb.pop[1]) : pv.pop[1]) : mx(lastOf("p", P.src, prevI), lastOf("p", P.base, prevI)),
     rainTxt: /雨/.test(x.wx[0] + (B ? B.wx[0] : "")), ...pop3(P, iso)};
 }
 // 一週預報沒給降雨機率時，改用逐三小時表白天那幾格的最高值
@@ -491,9 +494,9 @@ function score(P, iso, mode){
     const nm = omNight(P, iso);
     if (today && nowWet(P)) { const sw = stNow(P), cw = camOf(P); add(sw && sw.wet ? "雨量站剛有雨，路面濕" : `鏡頭 ${cw ? cw.name + " " + cw.at : ""} 看到路面濕`, 25, "路面濕"); }
     else if (prevWet(P, iso)) {
-      // 白天乾（降雨 ≤20%、模式幾乎沒雨），路面中午前會乾，扣輕一點
+      // 白天乾（降雨 ≤20%、模式幾乎沒雨），路面中午前會乾，扣輕一點；今天過了 10 點（爬山過中午）就不扣（2026-12-24 使用者同意）
       const dries = (d.pop ?? (d.mm != null && d.mm < 0.3 ? 0 : 99)) <= 20 && !(d.mm >= 0.3);
-      add(`前一晚${d.popPrevN != null && d.popPrevN >= 50 ? `降雨 ${d.popPrevN}%` : `雨量約 ${nm} mm`}，${dries ? "早上路面濕，10 點後大致會乾" : "路面濕"}`, dries ? 15 : 25, dries ? "早上路濕" : "前晚雨，路濕");
+      add(`前一晚${d.popPrevN != null && d.popPrevN >= 50 ? `降雨 ${d.popPrevN}%` : `雨量約 ${nm} mm`}，${dries ? "早上路面濕，10 點後大致會乾" : "路面濕"}`, dries ? (today && tp(nowMs()).h >= 10 ? 0 : 15) : 25, dries ? "早上路濕" : "前晚雨，路濕");
     }
     windPen(P, iso, d, add, [[7, 90], [6, 60], [5, 40], [4, 15], [3, 5]], [[20.8, 90], [17.2, 60], [13.9, 40], [10.8, 20], [8, 5]]);
     if (P.kind === "up" && d.amin != null) add(`下坡體感 ${d.amin}°C`, d.amin <= 6 ? 40 : d.amin <= 10 ? 15 : 0, `體感 ${d.amin}°`);
@@ -507,7 +510,7 @@ function score(P, iso, mode){
       const W = SRC[P.src] && SRC[P.src].w, pv = W && W[addDay(iso, -1)], pd = pv ? pv.pop[0] : null, rock = /岩壁/.test(P.desc || "");
       if ((pd != null && pd >= 70) || prevWet(P, iso)) {
         const dries = (d.pop ?? (d.mm != null && d.mm < 0.3 ? 0 : 99)) <= 20 && !(d.mm >= 0.3);
-        add(`前一天${pd != null && pd >= 70 ? `白天降雨 ${pd}%` : "晚上有雨"}，${dries ? "步道早上還濕，中午後好一點" : "步道濕"}${rock ? "（有岩壁，更滑）" : ""}`, (dries ? 8 : 15) + (rock ? 10 : 0), "前一天雨，步道濕");
+        add(`前一天${pd != null && pd >= 70 ? `白天降雨 ${pd}%` : "晚上有雨"}，${dries ? "步道早上還濕，中午後好一點" : "步道濕"}${rock ? "（有岩壁，更滑）" : ""}`, dries && iso === tp(nowMs()).iso && tp(nowMs()).h >= 12 ? 0 : (dries ? 8 : 15) + (rock ? 10 : 0), "前一天雨，步道濕");
       }
     }
     windPen(P, iso, d, add, [[8, 90], [7, 60], [6, 40], [5, 15]], [[24.5, 90], [20.8, 60], [17.2, 40], [13.9, 15]]);
@@ -588,7 +591,7 @@ function tags(P, r, mode, iso){
 // 前一晚下過雨（降雨 ≥50% 或模式雨量 ≥1 mm）
 function prevWet(P, iso){
   const W = SRC[P.src] && SRC[P.src].w, pv = W && W[addDay(iso, -1)], B = P.base && SRC[P.base].w ? SRC[P.base].w[addDay(iso, -1)] : null;
-  const pn = pv ? (B ? mx(pv.pop[1], B.pop[1]) : pv.pop[1]) : null, nm = omNight(P, iso);
+  const py = addDay(iso, -1), pn = pv ? (B ? mx(pv.pop[1], B.pop[1]) : pv.pop[1]) : mx(lastOf("p", P.src, py), lastOf("p", P.base, py)), nm = omNight(P, iso);
   return (pn != null && pn >= 50) || (nm != null && nm >= 1);
 }
 function steady(P, iso, mode){

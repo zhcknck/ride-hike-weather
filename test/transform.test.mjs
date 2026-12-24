@@ -1,6 +1,6 @@
 // 把 data/forecast.json 的表反組成官方規格的 API JSON，再轉回來，要和原表一字不差。
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
-import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
+import {table3h, tableWeek, findLocation, lastNight} from "../scripts/lib/forecast.mjs";
 import {rain, rainRetry, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
 import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
@@ -171,4 +171,15 @@ test("缺風要說得出原因", () => {
   const now = Date.parse("2026-12-22T11:00:00+08:00"), st = (t, v) => ({ObsTime: {DateTime: `2026-12-22T${t}:00+08:00`}, WeatherElement: {WindSpeed: v}});
   const map = new Map([["A", st("10:50", "2.0")], ["B", st("07:00", "2.0")], ["C", st("10:50", "-99")]]), T = {"甲": "A", "乙": "B", "丙": "C", "丁": "D"}, w = wind(map, T, now);
   assert.deepEqual(Object.keys(w.out), ["甲"]); assert.deepEqual(windGaps(map, T, w.out, now), ["乙（資料太舊）", "丙（沒有風速）", "丁（這次沒有這站的資料）"]);
+});
+test("換新預報時留下昨晚的雨", () => {
+  const w = {"日期": "日期 12/23 星期三 12/24 星期四", "降雨機率": "降雨機率 20% 80% 30% 10%"}, p = Array(56).fill(0); p[7] = 1.5; p[8] = 2; p[9] = 9; // 21、24、隔天 3 時：只有前兩格是 18–24 時的雨
+  const old = {P: {A: {w}, B: {w: {...w, "降雨機率": "降雨機率 20% - 30% 10%"}}}, om: {start: "2026-12-23T00:00", g: {gd: {p}}}};
+  const a = lastNight(old, "2026-12-24"); assert.deepEqual(a, {day: "2026-12-23", p: {A: 80}, om: {gd: 3.5}});
+  // 同一天再換版：舊檔已經沒有昨天，要沿用早上留的
+  const w2 = {"日期": "日期 12/24 星期四", "降雨機率": "降雨機率 30% 10%"}, next = {P: {A: {w: w2}}, om: {start: "2026-12-24T00:00", g: {gd: {p}}}, last: a};
+  assert.deepEqual(lastNight(next, "2026-12-24"), a);
+  // 再過一天，前天的不能留
+  assert.deepEqual(lastNight(next, "2026-12-25"), {day: "2026-12-24", p: {A: 10}, om: {gd: 3.5}});
+  assert.deepEqual(lastNight({P: {}, last: a}, "2026-12-26"), {day: "2026-12-25", p: {}, om: {}});
 });

@@ -68,3 +68,12 @@ function oldCell(w, k, iso, s){
   const i = [...w["日期"].matchAll(/(\d+)\/(\d+)/g)].findIndex(m => +m[1] === +iso.slice(5, 7) && +m[2] === +iso.slice(8));
   return i < 0 ? null : w[k].trim().split(/\s+/).slice(1)[2 * i + (s === "n" ? 1 : 0)] ?? null;
 }
+// 新預報從今天開始，昨晚的雨就不見了，早上看不出路還濕：換版前從舊檔留下昨晚（18 時後）的降雨機率 p 和模式雨量 om
+export function lastNight(old, today){
+  const day = addDays(today, -1), keep = old.last && old.last.day === day ? old.last : {p: {}, om: {}}, p = {...keep.p}, om = {...keep.om};
+  for (const [id, v] of Object.entries(old.P || {})) { const n = parseInt(v && v.w ? oldCell(v.w, "降雨機率", day, "n") : null); if (n >= 0) p[id] = n; }
+  // 雨量是「前 3 小時」合計：21 時和 24 時那兩格合起來才是 18–24 時
+  const G = old.om && old.om.start && old.om.g, i = G ? Math.round((Date.parse(day + "T21:00Z") - Date.parse(old.om.start + "Z")) / (3 * H)) : -1;
+  if (i >= 0) for (const [k, g] of Object.entries(G)) if (g.p && g.p[i] != null && g.p[i + 1] != null) om[k] = Math.round((g.p[i] + g.p[i + 1]) * 10) / 10;
+  return {day, p, om};
+}

@@ -54,6 +54,8 @@ export function randomCase(n, FIX){
     for (const x in N.wd || {}) if (x !== "at") { const w = Math.floor(r() * 5); N.wd[x] = [w, r() < .15 ? null : Math.min(10, w + 1 + Math.floor(r() * 4))]; }
     for (const x in N.vis || {}) if (x !== "at" && r() < .15) N.vis[x] = ["0.5", "霧"];
     if (r() < .1) delete N.wd; if (r() < .1) delete N.vis;
+    // 換版時留下的昨晚
+    if (r() < .6) { const p = pick([10, 30, 60, 90]); D.DATA.last = {day: iso(D0 + (k - 1) * DAY), p: Object.fromEntries(Object.keys(D.DATA.P).map(x => [x, p])), om: Object.fromEntries(Object.keys(D.DATA.om.g).map(x => [x, p >= 60 ? 4 : 0]))}; }
     return D;
   };
   return {T, make};
