@@ -347,6 +347,8 @@ function fogPen(P, iso, d, add, bike){
 }
 // 現在的雨（NOW 1.5 小時內）：正在下或雷達說會下當成 80%，剛停或雷達說可能下當成 50%
 // 特報是今天抓的才算數（昨天的特報可能已經解除）
+// 最上面的特報橫幅；「傳給朋友」也用同一句，帶日期才看得出是哪天發的
+const warnLine = () => DATA.warn && ASOF && (nowMs() - ASOF.ms) / 36e5 <= 30 ? `${ASOF.iso.slice(5).split("-").map(Number).join("/")} 氣象署特報：${DATA.warn}` : "";
 function warnToday(){ return !!(DATA.warn && ASOF && ASOF.iso === tp(nowMs()).iso); }
 function rainNow(P){
   if (!nowOk() || !(nowAge() <= 1.5)) return null;
@@ -891,14 +893,19 @@ function detailHtml(P, iso, today, cols){
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
+  const gt = r.lv <= 2 ? goTime(P, iso, st, C.cells, r) : null, goT = bt && !bt.ok ? null : gt;
+  // 傳給朋友的字：和畫面同一套說法；路線只寫去哪，不寫從哪出發。今天的加上幾點看的，「現在到」晚點讀才不會誤會
+  const share = r.lv <= 2 && !late ? [`${shortN(P)} ${md(iso)} ${wdn(iso)}${iso === today ? `（${hm(tp(nowMs()).h)} 看的）` : ""}`, `${r.s} 分，${LB2[r.lv]}`, goT && go ? (r.lv === 2 ? cz : "") : vd, [r.lv <= 1 && go && cz ? `小問題：${cz}` : "", wxOf(d), tmp].filter(Boolean).join("・"), goT ? `${goT}` : "", note.join("・"), iso === today ? warnLine() : ""].filter(Boolean).join("\n") : "";
   return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>
 <p class="v">${esc(vd)}</p>
 <p class="s dup">${[r.lv <= 1 && go && cz ? cz : "", wxOf(d), tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
 ${stripHtml(C)}${iso === today && r.lv <= 2 && !late ? `
 <p class="cams"><a href="${RADAR}" target="_blank" rel="noopener noreferrer">出門前看雨雲雷達 ↗</a></p>` : ""}
-${r.lv <= 2 ? adHtml(P, iso, d, words, sure, bt && !bt.ok ? null : goTime(P, iso, st, C.cells, r)) : ""}
-${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}
+${r.lv <= 2 ? adHtml(P, iso, d, words, sure, goT) : ""}
+${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}${share ? `
+<button type="button" class="rm" id="sh" data-t="${esc(share)}">傳給朋友</button>
+<p class="s shs" id="shS" role="status"></p>` : ""}
 <details class="how"><summary>為什麼是 ${r.s} 分</summary>
 <ul class="why">${r.L.length ? r.L.map(([t, p]) => `<li><span>${esc(t)}</span><b>−${p}</b></li>`).join("") + `<li class="tot"><span>扣分合計</span><b>−${r.tot}</b></li>` : `<li class="ok">沒有扣分</li>`}${r.s < 100 - r.tot ? `<li><span>${r.d.pop3To != null ? `逐三小時預報只到 ${r.d.pop3To} 時，後面不確定` : r.d.pop == null ? "降雨機率查不到" : capWord(r)}，最高只給 ${r.s} 分</span></li>` : ""}</ul>
 <p class="sub">日出 ${hm(sr)}・日落 ${hm(ss)}${d.wind != null ? `・平均風 ${d.wind} 級` : ""}・晚上${esc(d.wxN || "查不到")}。${air.length ? esc(air.join("・")) + "。" : ""}${P.dT ? `溫度已換算成山上：比預報點高，冷 ${-P.dT}°C。` : ""}${d.mm != null ? `模式估出門時段（${OUT[mode].join("–")} 時）雨量約 ${d.mm} mm。` : ""}晚上降雨${d.popN == null ? "查不到" : ` ${d.popN}%`}。${d.conf ? `三個模式比對：${esc(d.conf.txt)}，把握度${d.conf.lv}${d.conf.lv !== "高" ? "，所以「可能」的範圍放寬" : ""}。` : ""}${st && st.part ? esc(st.part) : ""}${!st ? "氣象署這天沒有逐三小時預報，時段用模式估的雨量和陣風。" : ""}</p>
@@ -938,10 +945,14 @@ function render(){
   const pc = k => { const v = wr.filter(r => r[k] != null); return v.length ? `${Math.round(v.filter(r => r[k]).length / v.length * 100)}%` : "－"; };
   vw.hidden = !wr.length; if (wr.length) vw.textContent = `週末預報（提前 2–4 天）猜對率：好不好去 ${pc("sHit")}・下雨 ${pc("rHit")}・陣風 ${pc("gHit")}（${wkN} 天）`;
   $("tuneLi").innerHTML = `<b>每週調整：</b>每週日晚上比對週間看到的週末預報和週末實測，偏差明確才小幅調。現在：騎車降雨每 1% 扣 ${(+TUNE.rkBike).toFixed(1)} 分、爬山 ${(+TUNE.rkHike).toFixed(1)} 分；降雨機率查不到時雨的扣分 ×${(+TUNE.nopScale).toFixed(1)}，陣風扣分 ×${(+TUNE.gScale).toFixed(1)}。${TUNE.note ? esc("最近一次：" + TUNE.note) : "還沒調過。"}`;
-  const wn = $("warn"); wn.textContent = DATA.warn ? `${t.split(" ")[0]} 氣象署特報：${DATA.warn}` : ""; wn.hidden = !DATA.warn || age > 30;
+  const wn = $("warn"); wn.textContent = warnLine(); wn.hidden = !warnLine();
   const cm = $("cams"); cm.hidden = !P.cams; $("info").querySelector("summary").textContent = P.cams ? "路線說明・即時影像" : "路線說明";
   cm.innerHTML = P.cams ? `${P.cams.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}${P.camNote ? esc(P.camNote) : ""}` : "";
   renderNow(cols);
+  // 手機跳出分享選單；沒有就複製，再不行就把字列出來給人長按
+  const sh = $("sh"); if (sh) sh.onclick = async () => { const text = `${sh.dataset.t}\n${$("off").hidden ? "" : "沒網路時看的，可能是舊資料\n"}${location.href.split(/[?#]/)[0]}`, say = m => { const e = $("shS"); if (e) e.textContent = m; };
+    if (navigator.share) { try { await navigator.share({text}); return; } catch (e) { if (/^(Abort|InvalidState)Error$/.test(e.name)) return; } }
+    try { await navigator.clipboard.writeText(text); say("複製好了，貼到聊天室就行"); } catch (e) { say(`這個瀏覽器不能自動複製，長按下面的字來複製\n${text}`); } };
   const rm = $("rm"); if (rm) rm.onclick = () => { pick[mode] = HOME[mode]; sel = null; open = false; save(); render(); scrollTo(0, 0); };
   // 選到的那天捲進畫面：已經看得到就不動
   const seeRow = D => { const e = $("list").querySelector(`[data-d="${D}"]`); if (!e) return; const y = e.getBoundingClientRect(); if (y.top < 0 || y.bottom > innerHeight - 200) e.scrollIntoView({behavior: "smooth", block: "start"}); };
