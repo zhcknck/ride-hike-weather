@@ -6,11 +6,11 @@ import {findLocation, table3h, tableWeek} from "./lib/forecast.mjs";
 import {fetchOm, fetchMm, fetchAir} from "./lib/openmeteo.mjs";
 import {fetchWarn, fetchCold, nextWarn} from "./lib/warn.mjs";
 import {boot, loadAll, predict} from "./lib/engine.mjs";
-import {prune} from "./lib/verify.mjs";
+import {prune, canRecord} from "./lib/verify.mjs";
 import {staleAt} from "./lib/stale.mjs";
 
 const now = Date.now(), today = taipei(now).iso, problems = [], old = readData("forecast");
-// 每小時的實況會帶 --if-stale 來檢查：早上那次漏跑就補，氣象署中午、傍晚發了新預報也在這裡抓
+// 每小時的實況會帶 --if-stale 來檢查：氣象署早上、中午、傍晚發了新預報都在這裡補抓
 if (process.argv.includes("--if-stale")) { const s = staleAt(old, readData("mm"), now);
   if (!s.length) { console.log("預報是最新的，不用補抓"); process.exit(0); } console.log(`補抓預報，不是最新的：${s.join("、")}`); }
 const attempt = async (name, f) => { try { return await f(); } catch (e) { problems.push(`${name}：${e.message}`); return null; } };
@@ -51,9 +51,9 @@ if (start || om || air || wind || mm) writeData("forecast", out);
 // 對帳用的預測：一天只記第一次（早上那次），下午手動重跑不能蓋掉，不然等於看著答案改預測
 await attempt("記下預測", () => {
   if (!start) throw new Error("今天沒抓到氣象署預報，不記預測");
+  const can = canRecord(start, now); if (!can.w) return;
   const all = loadAll(), V = all.VERIFY, r = predict(boot(all));
-  // 中午以後才補跑就不記今天的：那時只剩半天，拿去對整天的實測會失真
-  if (!V.p[r.iso] && taipei(now).h < 12) V.p[r.iso] = r.p;
+  if (!V.p[r.iso] && can.p) V.p[r.iso] = r.p;
   for (const [k, v] of Object.entries(r.w)) if (!V.w[k]) V.w[k] = v;
   writeData("verify", prune(V, today));
 });

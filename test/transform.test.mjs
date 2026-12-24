@@ -1,8 +1,8 @@
 // 把 data/forecast.json 的表反組成官方規格的 API JSON，再轉回來，要和原表一字不差。
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation} from "../scripts/lib/forecast.mjs";
-import {rain, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {rain, rainRetry, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
+import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -92,6 +92,34 @@ test("中午、傍晚要換新的預報", () => {
   const n = (h, hour, d) => staleParts(G({h, d}), mm, "2026-12-22", hour).length;
   assert.deepEqual([n("06:00", 7), n("06:00", 11), n("06:00", 12), n("12:00", 12), n("12:00", 17), n("12:00", 18), n("18:00", 21)], [0, 0, 15, 0, 0, 15, 0]);
   assert.equal(n("00:00", 21, "日期 12/23 星期三"), 0); // 半夜前抓到的已經從明天起
+  assert.deepEqual([n("00:00", 2), n("00:00", 5), n("00:00", 6), n("00:00", 7), n("03:00", 7)], [0, 0, 15, 15, 15]); // 半夜晚到的排程抓到 0 時起的，早上要換
+});
+test("對帳只記早上那版：看表從幾點起", () => {
+  const T = s => Date.parse(`2026-12-${s}:00+08:00`), f = (start, now) => { const c = canRecord(T(start), T(now)); return [c.p, c.w]; };
+  assert.deepEqual(f("24T00:00", "24T02:11"), [false, false]); // 半夜晚到的排程
+  assert.deepEqual(f("24T00:00", "24T06:47"), [false, false]); // 早上那版還沒發布，下個小時再記
+  assert.deepEqual(f("24T06:00", "24T05:50"), [true, true]);
+  assert.deepEqual(f("24T06:00", "24T07:41"), [true, true]);
+  assert.deepEqual(f("24T12:00", "24T11:02"), [true, true]);
+  assert.deepEqual(f("24T12:00", "24T12:41"), [false, true]); // 只剩半天
+  assert.deepEqual(f("25T00:00", "24T23:23"), [false, true]);
+});
+test("雨量站整批空白時等一下再抓", async () => {
+  const now = Date.parse("2026-12-22T08:43:00+08:00"), T = {a: "A1", b: "B1", c: "C1", d: "D1"}, S = (ids, at = "2026-12-22T08:40:00+08:00") => ({Station: ids.map(i => ({StationId: i, ObsTime: {DateTime: at}, RainfallElement: {Past1hr: {Precipitation: 1}}}))});
+  const run = async list => { let n = 0; const log = console.log; console.log = () => {}; try { const r = await rainRetry(async () => list[Math.min(n++, list.length - 1)], T, {wait: 1, clock: () => now}); return [n, r.miss.length]; } finally { console.log = log; } };
+  const all = S(["A1", "B1", "C1", "D1"]);
+  assert.deepEqual(await run([all]), [1, 0]);
+  assert.deepEqual(await run([S([]), all]), [2, 0]);
+  assert.deepEqual(await run([S(["A1", "B1", "C1", "D1"], "2026-12-22T05:00:00+08:00"), all]), [2, 0]); // 有站但資料停在幾小時前
+  assert.deepEqual(await run([{}]), [3, 4]); // 一直空白：試 3 次就放棄
+  assert.deepEqual(await run([S(["A1", "B1"])]), [1, 2]); // 剛好一半不等
+  const none = {Station: all.Station.map(s => ({...s, RainfallElement: {Past1hr: {Precipitation: -99}}}))}, boom = () => { throw new Error("HTTP 502"); };
+  assert.deepEqual(await run([none, all]), [2, 0]); // 站都在、數值全是 -99 也算空白
+  let n = 0; const log = console.log; console.log = () => {};
+  try { assert.equal((await rainRetry(async () => n++ ? all : boom(), T, {wait: 1, clock: () => now})).miss.length, 0); // 中途斷線也再試
+    await assert.rejects(rainRetry(async () => boom(), T, {wait: 1, clock: () => now}), /502/);
+    let c = now, k = 0; await rainRetry(async () => { k++; c += 200e3; return {}; }, T, {wait: 1, clock: () => c}); assert.equal(k, 1); // 來源太慢就不再等
+  } finally { console.log = log; }
 });
 test("哪天、幾點由同一個時間算", () => {
   const mm = {start: "2026-12-22T00:00"}, G = {...F, om: mm, warnAt: "2026-12-22"}, at = t => staleAt(G, mm, Date.parse(`2026-12-22T${t}:00+08:00`)).length;

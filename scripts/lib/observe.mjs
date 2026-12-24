@@ -1,5 +1,5 @@
 // 測站觀測 JSON -> 頁面 NOW 的格式
-import {parseTime} from "./util.mjs";
+import {parseTime, taipei} from "./util.mjs";
 const BFT = [0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7];
 const bft = v => BFT.filter(x => v >= x).length;
 // 雨量特殊碼：T 雨跡、-98 連續 6 小時沒雨 → 0；X 故障、-99 缺值 → 查不到
@@ -17,6 +17,17 @@ export function rain(map, table, now){
     const E = s.RainfallElement, v = k => mm(E[k] && E[k].Precipitation);
     st[name] = {id, m10: v("Past10Min"), h1: v("Past1hr"), h3: v("Past3hr")}; obs = Math.max(obs, obsTime(s)); }
   return {st, obs};
+}
+// 氣象署偶爾整批空白（2026-12-24 08:43，半小時後就正常）：等一下再抓，不要空一個小時。一兩站維修很常見，不等
+export async function rainRetry(load, table, {tries = 3, wait = 60e3, clock = Date.now} = {}){
+  // now.yml 只有 10 分鐘，來源很慢時超過 3 分鐘就不再等
+  const names = Object.keys(table), t0 = clock(), last = i => i >= tries || clock() - t0 > 180e3; let why;
+  for (let i = 1; ; i++) {
+    try { const map = stations(await load()), r = rain(map, table, clock()), miss = names.filter(k => !r.st[k]), blank = names.filter(k => !r.st[k] || r.st[k].h1 == null).length;
+      if (blank * 2 <= names.length || last(i)) return {...r, miss, blank};
+      const at = Math.max(0, ...[...map.values()].map(s => obsTime(s) || 0)); why = `${blank} 站沒有雨量（收到 ${map.size} 站，最新一筆 ${at ? taipei(at).hm : "沒有時間"}）`;
+    } catch (e) { if (last(i)) throw e; why = e.message; }
+    console.log(`雨量站：${why}，等一下再抓`); await new Promise(k => setTimeout(k, wait)); }
 }
 // [風力級, 陣風級]；陣風查不到寫 null
 export function wind(map, table, now){

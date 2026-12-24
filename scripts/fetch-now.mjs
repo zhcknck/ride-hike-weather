@@ -1,7 +1,7 @@
 // 每小時：雨量站、測站風、能見度、下一格雨量，並記進對帳的實測。
 import {readData, writeData, cwa, report, taipei, pad} from "./lib/util.mjs";
 import {RAIN, WIND, VIS} from "./lib/places.mjs";
-import {stations, rain, wind, visibility, nextWord, keepRecent, windGaps} from "./lib/observe.mjs";
+import {stations, rainRetry, wind, visibility, nextWord, keepRecent, windGaps} from "./lib/observe.mjs";
 import {fetchNextRain} from "./lib/openmeteo.mjs";
 import {boot, loadAll} from "./lib/engine.mjs";
 import {prune} from "./lib/verify.mjs";
@@ -9,10 +9,9 @@ import {prune} from "./lib/verify.mjs";
 const now = Date.now(), problems = [];
 const attempt = async (name, f) => { try { return await f(); } catch (e) { problems.push(`${name}：${e.message}`); return null; } };
 
-const R = await attempt("雨量站", async () => { const r = rain(stations(await cwa("O-A0002-001")), RAIN, now);
-  const miss = Object.keys(RAIN).filter(k => !r.st[k]); // 一兩站維修很常見，只留紀錄；缺很多才讓 workflow 變紅
+const R = await attempt("雨量站", async () => { const r = await rainRetry(() => cwa("O-A0002-001"), RAIN), {miss, blank} = r; // 一兩站維修很常見，只留紀錄；缺很多才讓 workflow 變紅
   if (miss.length) { const s = `雨量站缺 ${miss.join("、")}`; if (miss.length > 3) problems.push(s); else console.log(s); }
-  if (miss.length > 10) throw new Error("缺一半以上，不更新"); return r; });
+  if (blank > 10) throw new Error("缺一半以上，不更新"); return r; });
 if (!R) { report(problems); console.error("雨量站抓不到，保留舊的實況"); process.exit(1); }
 
 const [auto, man] = await Promise.all([attempt("自動站", () => cwa("O-A0001-001")), attempt("有人站", () => cwa("O-A0003-001"))]);
