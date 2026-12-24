@@ -189,6 +189,8 @@ function viewOf(P, iso, words, sure){
   if (ov * 2 > W.length) return {lv: 2, t: "陰天，遠方灰濛濛"};
   return {lv: 1, t: "多雲，看得到但不算清楚"};
 }
+// 有強風特報（騎車和高山）、或氣象署平均風不比模式陣風小：模式的陣風偏小，不能寫「陣風幾級以下」
+const gustLow = (P, iso, d, cells) => iso === tp(nowMs()).iso && warnToday() && /強風/.test(DATA.warn) && (mode === "bike" || P.hi) || d.wind >= 4 && d.wind >= bft(Math.max(...cells.map(c => c.g ?? 0)));
 // 幾點出門最好：把來回時間當一整段，從天亮（今天從現在）試到最晚出發，每半小時一個，挑雨和陣風扣最少的（2026-12-24 使用者要的，不算分）
 function goTime(P, iso, st, cells, r){
   const g = lastGo(P, iso, mode); if (!g || g.late) return null;
@@ -212,8 +214,7 @@ function goTime(P, iso, st, cells, r){
   for (const x of L) { cur = x.cost <= min + 3 ? (cur.length && x.s - cur[cur.length - 1].s === 0.5 ? [...cur, x] : [x]) : []; if (cur.length > run.length) run = cur; }
   const a = run[0].s, z = run[run.length - 1].s, pops = run.map(x => x.pop).filter(x => x != null), pop = pops.length ? Math.max(...pops) : null, mm = Math.max(...run.map(x => x.mm)), gu = Math.max(...run.map(x => x.gu));
   const rainT = [pop != null ? `降雨 ${pop}%${pop ? " 以下" : ""}` : "", run.some(x => x.est) ? (mm >= 2 ? "模式估可能下雨" : mm >= 0.3 ? "模式估可能有小雨" : "模式估沒什麼雨") : ""].filter(Boolean).join("、");
-  // 有強風特報、或氣象署平均風不比模式陣風小：模式的陣風偏小，不能拿來保證
-  const gOk = gu && !(now && warnToday() && /強風/.test(DATA.warn) && (bike || P.hi)) && !(r.d.wind >= 4 && r.d.wind >= bft(Math.max(...cells.map(c => c.g ?? 0))));
+  const gOk = gu && !gustLow(P, iso, r.d, cells);
   return `${a === z ? hm(a) : `${hm(a)}–${hm(z)}`} 出發${all.length === 1 ? "還來得及" : run.length === all.length ? "都差不多" : min >= 30 ? "比較好" : "最好"}，那 ${g.rt} 小時${rainT}${gOk ? `、陣風 ${bft(gu)} 級以下` : ""}`;
 }
 // 展開裡的一小塊：騎車看逆風順風、幾點出門、最晚出發；爬山看幾點出門、最晚上山、山頂展望
@@ -223,7 +224,7 @@ function adHtml(P, iso, d, words, sure, go){
   // 今天來不及了就不教怎麼騎，只留「已過最晚出發時間」
   if (bike && !tooLate(P, iso, mode)) { const hw = headwind(P, iso), g = d.gust == null ? 0 : bft(d.gust), wn = iso === t0.iso && warnToday() && /強風/.test(DATA.warn);
     // 平均風小、陣風大時不能寫「風不大」，下面還有「風大握穩把手」
-    if (hw) L.push(["風向", hw.b <= 2 && wn ? "平均風小，但有強風特報，陣風可能到 8 級" : hw.b <= 2 && g >= 6 ? `平均風小，但陣風有 ${g} 級` : hw.b <= 2 && d.wind >= 4 ? `預報風 ${d.wind} 級，順風逆風不明顯` : hw.t, hw.lv >= 2 ? "wn" : ""]); }
+    if (hw) L.push(["風向", wn ? `${hw.b <= 2 ? "平均風小" : `${hw.mix ? "風" : hw.name} ${hw.b} 級`}，但有強風特報，陣風可能到 8 級` : hw.b <= 2 && g >= 6 ? `平均風小，但陣風有 ${g} 級` : hw.b <= 2 && d.wind >= 4 ? `預報風 ${d.wind} 級，順風逆風不明顯` : hw.t, hw.lv >= 2 ? "wn" : ""]); }
   else if (!bike) { const v = viewOf(P, iso, words, sure); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
   if (go) L.push(["幾點", go, ""]);
   const g = lastGo(P, iso, mode);
@@ -881,7 +882,7 @@ function detailHtml(P, iso, today, cols){
   const inBest = bt && bt.ok ? C.cells.filter(c => c.to > st.a && c.h < st.z) : [], vc = inBest.length ? inBest : C.cells, words = vc.map(c => c.wx),
     sure = vc.some(c => c.wx === "有雨" || c.wx === "雷雨" && parseInt(c.r) >= 70);
   const tmp = tmpOf(P, d);
-  const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}% 以下${wg != null ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
+  const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}% 以下${wg != null && !gustLow(P, iso, d, C.cells) ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
   // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
   const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t + (bt.ok && st.p >= 30 ? `，降雨 ${st.p}%` : "")].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
