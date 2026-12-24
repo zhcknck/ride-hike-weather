@@ -718,8 +718,11 @@ function plainCause(x){
 // 沒扣什麼分卻被壓到勉強，是因為其他時段有雨；不講的話結論只剩「預報不好」
 const capped = r => r.s < 100 - r.tot && r.d.pop != null && (r.d.pop3To == null || r.s < 70);
 const capWord = r => `有些時段${r.d.pop >= 70 ? "會" : "可能"}下雨`;
-// 有強風特報時「風大」和「強風」是同一件事：留在扣分重的那個名次，統一叫強風
-const causes = (r, n = 2) => [...new Set((capped(r) ? [capWord(r)] : []).concat(r.L.slice().sort((a, b) => b[1] - a[1]).filter(([, p], i) => p >= (i ? 10 : 5)).map(plainCause)).map((c, i, a) => /^(有點)?風/.test(c) && a.includes("強風") ? "強風" : c))].slice(0, n);
+// 有強風特報時風分兩筆扣（陣風、特報補的）：合起來排名次，分開排會輸給雨和冷，結論就漏講風
+const isWind = x => /^(有點|強)?風/.test(plainCause(x));
+const windSum = L => L.some(x => x[2] === "強風特報") ? L.map(x => isWind(x) ? [x[0], L.reduce((a, y) => a + (isWind(y) ? y[1] : 0), 0), ...x.slice(2)] : x) : L;
+// 「風大」和「強風」是同一件事：統一叫強風
+const causes = (r, n = 2) => [...new Set((capped(r) ? [capWord(r)] : []).concat(windSum(r.L).slice().sort((a, b) => b[1] - a[1]).filter(([, p], i) => p >= (i ? 10 : 5)).map(plainCause)).map((c, i, a) => /^(有點)?風/.test(c) && a.includes("強風") ? "強風" : c))].slice(0, n);
 // 沒扣到分卻不是 100：講是哪裡還不確定，不能寫「沒什麼問題」
 const pending = r => r.s >= 100 - r.tot ? "" : r.d.pop == null ? "還沒有降雨機率" : r.d.pop3To != null ? `${r.d.pop3To} 時後還不確定` : "";
 const shortN = P => P.cn || (P.name.includes("→") ? "往" : "") + P.name.split(/→|・/).pop();
