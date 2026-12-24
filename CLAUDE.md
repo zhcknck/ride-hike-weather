@@ -12,6 +12,7 @@ last-verified: 2026-12-22
 ## 測試與部署
 - 驗收：`node --test test/transform.test.mjs`；`node test/parity.mjs 舊頁面.html`（不同 0 組）。
 - 上線前 pages.yml 會跑單元測試和 `node test/site.mjs`；推送時再跑 `test/screen.mjs`（造各種天氣，逐格找畫面文字的矛盾）和 `test/offline.mjs`（斷網、弱訊號）。不過就不部署。
+- `test/screen.mjs` 每次另外跑 40 種亂數天氣（`test/random-weather.mjs`，同一號每次一樣）。找新矛盾：`FROM=1000 RANDOM=100`；重跑某一號：`FROM=12 RANDOM=1 ONLY=亂12`。
 - 使用者抓到畫面矛盾：先在 `test/screen.mjs` 補規則、確認抓得到，再修。
 - 部署：main 有新 commit 上 GitHub 就上線（pages.yml）；抓資料的 workflow 也會部署。
 

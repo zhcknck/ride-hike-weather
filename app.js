@@ -602,7 +602,11 @@ function steady(P, iso, mode){
   const part = last < 18 ? `逐三小時預報只到 ${last} 時。` : "";
   if (!day.length) return {b, sr, ss, txt: null, part};
   const best = Math.min(...day.map(x => x.pop));
-  if (best >= 60) return {b, sr, ss, txt: null, wet: `白天都可能下雨，最低也有 ${best}%`, best, part};
+  // 只看得到半天、或前面有比較乾的時段沒算進來：只講真的看過的那幾個小時
+  if (best >= 60) { const all = last >= Math.min(18, ss) && b.every(x => x.pop == null || x.pop >= best || x.h >= ss || x.h + 3 <= Math.max(sr, iso === t0.iso ? t0.h : 0));
+    // 剩不到一小時（夏天第五天只到清早 6 點、傍晚快天黑）就不講這句，免得寫成「6–6 時」
+    const a = Math.max(day[0].from, Math.ceil(sr), Math.ceil(from)), z = Math.min(day[day.length - 1].h + 3, Math.floor(ss));
+    return {b, sr, ss, txt: null, wet: all || a < z ? `${all ? "白天" : `${a}–${z} 時`}都可能下雨，最低也有 ${best}%` : "", best, part}; }
   let run = [], cur = [];
   const g2 = mode === "bike" ? 13.9 : 17.2;
   day.forEach((x, i) => { const ok = x.pop <= best + 10 && (x.wind == null || x.wind <= lim) && (x.g == null || x.g < glim || (x.g < g2 && x.wind != null && bft(x.g) - x.wind >= 4));
@@ -773,27 +777,43 @@ const wxCell = w => `${w === "沒雨" || w === "–" ? "" : ICO[isRain(w) ? "rn"
 // 白天每 3 小時一欄；天黑和已過的不列。時段表和展望都用這份
 function cellsOf(st, P, iso, d){
   const t0 = tp(nowMs()), now = iso === t0.iso, from = now ? t0.h : 0, bike = mode === "bike", note = [];
-  let cells;
-  // 逐三小時預報只到半夜（第三、四天常這樣）就改用模式的時段，免得只剩兩格
-  if (st && !(st.b[st.b.length - 1].h + 3 >= Math.min(15, st.ss))) st = null;
-  const [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), day = x => x.h + 3 > Math.max(sr, from) && x.h < ss;
-  if (st) cells = st.b.filter(day).map(x => ({h: x.from, to: x.h + 3, wx: wxWord(x.wx, x.pop), r: x.pop != null ? x.pop + "%" : "–", wet: x.pop >= 30, g: x.g}));
-  else { const sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
-    cells = (omDay(P, iso) || []).filter(day).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? (d.pop >= 70 ? "有雨" : "可能雨") : x.p >= 0.3 ? "小雨" : sky, p: x.p, g: x.g}));
+  const [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), day = x => x.h + 3 > Math.max(sr, from) && x.h < ss, sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
+  const near = st ? st.b.filter(day).map(x => ({h: x.from, to: x.h + 3, wx: wxWord(x.wx, x.pop), r: x.pop != null ? x.pop + "%" : "–", wet: x.pop >= 30, g: x.g})) : [];
+  // 逐三小時預報只到半夜（第四天）就整天用模式的時段；只到中午（中午換版後的第五天）就後面接模式的，免得只剩兩格
+  const last = st ? st.b[st.b.length - 1].h + 3 : 0, full = !!st && last >= Math.min(15, st.ss), part = !full && near.length >= 2;
+  // 降雨機率就是表上那幾格來的（own）：不能拿去說後面模式的時段
+  const own = part && d.pop === d.pop3;
+  const est = full ? [] : (omDay(P, iso) || []).filter(x => day(x) && (!part || x.h >= last)).map(x => ({h: x.h, to: x.h + 3, wx: x.p >= 2 ? (d.pop >= 70 && !own && !d.popS ? "有雨" : "可能雨") : x.p >= 0.3 ? "小雨" : sky, p: x.p, g: x.g}));
+  const cells = full ? near : part ? near.concat(est) : est, dry = () => !cells.some(c => isRain(c.wx)), mark = (L, w) => { const top = Math.max(0, ...L.map(c => c.p || 0)); L.forEach(c => { if ((c.p || 0) === top) c.wx = w; }); return top; };
+  if (est.length && d.pop == null) {
     // 分數看的是整段加起來的雨量：每格都只有一點點、加起來卻算有雨時，雨最多的那格要標出來
     const out = cells.filter(c => c.to > OUT[mode][0] && c.h < OUT[mode][1]);
-    if (d.pop == null && !out.some(c => isRain(c.wx))) { const top = Math.max(0, ...out.map(c => c.p || 0));
-      if (d.mm >= 0.3 && top > 0) out.forEach(c => { if (c.p === top) c.wx = "零星雨"; });
-      else if (d.rainTxt && d.mm != null && d.mm < 0.3 && !cells.some(c => isRain(c.wx))) note.push(isRain(d.wxN || "") ? "模式估白天幾乎沒雨，雨多半下在晚上" : "氣象署寫有雨，但模式估白天幾乎沒雨"); } }
+    if (!out.some(c => isRain(c.wx))) {
+      if (d.mm >= 0.3 && out.some(c => c.p > 0)) mark(out, "零星雨");
+      else if (d.rainTxt && d.mm != null && d.mm < 0.3 && dry()) note.push(isRain(d.wxN || "") ? "模式估白天幾乎沒雨，雨多半下在晚上" : "氣象署寫有雨，但模式估白天幾乎沒雨"); }
+  } else if (est.length && d.pop > 10 && !d.popS && !own) {
+    // 分數照氣象署整天的降雨機率扣，這裡畫的是模式：兩邊差太多就照氣象署標在模式雨最多的那格，並寫出來。
+    // 今天被「正在下雨」改過的降雨機率（popS）不算氣象署說的
+    const none = dry(), w = wxWord(d.wx, d.pop);
+    if ((d.pop >= 70 ? !cells.some(c => /有雨|雷雨/.test(c.wx)) : none) && isRain(w)) mark(est, w);
+    if (none) note.push(`氣象署說降雨 ${d.pop}%，但模式估白天幾乎沒雨`);
+  }
   // 今天現在這格：雨量站、實測陣風、特報都已經算進分數，格子要對得上
-  const cur = now ? cells.find(c => t0.h >= c.h && t0.h < c.to) : null, rn = cur ? rainNow(P) : null;
-  if (rn) { cur.r = /正在下/.test(rn.s) ? "在下" : /剛停/.test(rn.s) ? "剛停" : /可能/.test(rn.s) ? "可能下" : "會下"; cur.wet = cur.now = true;
+  const cur = now ? cells.find(c => t0.h >= c.h && t0.h < c.to) : null, rn = now ? rainNow(P) : null, pre = now && !cur && cells.length > 0 && from < cells[0].h;
+  // 模式只說「可能下」、這格預報卻更高：留預報的，別越改越輕
+  if (cur && rn && /可能/.test(rn.s) && parseInt(cur.r) > rn.p) { cur.now = true; note.push(rn.s); }
+  else if (cur && rn) { cur.r = /正在下/.test(rn.s) ? "在下" : /剛停/.test(rn.s) ? "剛停" : /可能/.test(rn.s) ? "可能下" : "會下"; cur.wet = cur.now = true;
     if (cur.r !== "剛停") cur.wx = cur.r === "可能下" ? "可能雨" : "有雨"; note.push((cur.r === "在下" ? "現在" : "") + rn.s); }
-  if (cur && d.gObs && d.gust > (cur.g ?? 0)) { cur.g = d.gust; cur.now = true; note.push(`附近實測陣風 ${bft(d.gust)} 級`); }
+  // 天還沒亮、或預報表的起點比現在晚，表上沒有「現在」這欄，但最新實況已經算進分數：寫在下面，不然結論說在下雨、整排卻沒雨
+  else if (pre && rn) note.push(`${/正在下/.test(rn.s) ? "現在" : ""}${rn.s}${dry() ? "，但預報白天幾乎沒雨" : ""}`);
+  if (d.gObs && (cur ? d.gust > (cur.g ?? 0) : pre)) { if (cur) { cur.g = d.gust; cur.now = true; } note.push(`附近實測陣風 ${bft(d.gust)} 級`); }
+  // 風是照氣象署的平均風扣的，模式陣風卻比它還小
+  const gs = cells.map(c => bft(c.g)).filter(v => v != null);
+  if (d.wind >= 4 && gs.length && Math.max(...gs) < d.wind) note.push(`氣象署預報風 ${d.wind} 級，比模式估的陣風大`);
   if (now && warnToday() && /強風/.test(DATA.warn) && (bike || P.hi)) note.push("今天有強風特報，陣風可能到 8 級");
-  if (!st) note.push(d.backup ? "用模式估的" : "這天還沒有逐時預報，用模式估的");
+  if (!full) note.push(part ? `${last} 時後還沒有逐時預報${est.length ? "，用模式估的" : ""}` : d.backup ? "用模式估的" : "這天還沒有逐時預報，用模式估的");
   if (bike) for (const c of cells) { const w = legWind(P, iso, c.h); c.d = w && (w === "小" ? "不明顯" : w.replace(/^去(.)$/, "$1風")); }
-  return {cells, note, pop: !!(st || rn)};
+  return {cells, note, pop: !!(full || part || cur && rn)};
 }
 // 一列講一件事
 function stripHtml({cells, note, pop}){
@@ -824,7 +844,7 @@ function detailHtml(P, iso, today, cols){
   const tmp = tmpOf(P, d);
   const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}% 以下${wg != null ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
   // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
-  const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
+  const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t + (bt.ok && st.p >= 30 ? `，降雨 ${st.p}%` : "")].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
