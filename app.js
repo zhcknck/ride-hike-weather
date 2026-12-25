@@ -887,7 +887,7 @@ function detailHtml(P, iso, today, cols){
   const inBest = bt && bt.ok ? C.cells.filter(c => c.to > st.a && c.h < st.z) : [], vc = inBest.length ? inBest : C.cells, words = vc.map(c => c.wx),
     sure = vc.some(c => c.wx === "有雨" || c.wx === "雷雨" && parseInt(c.r) >= 70);
   const tmp = tmpOf(P, d);
-  const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}% 以下${wg != null && !gustLow(P, iso, d, C.cells) ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
+  const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}%${st.p ? " 以下" : ""}${wg != null && !gustLow(P, iso, d, C.cells) ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
   // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
   const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t + (bt.ok && st.p >= 30 ? `，降雨 ${st.p}%` : "")].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
