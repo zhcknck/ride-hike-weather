@@ -736,6 +736,8 @@ function rangeOf(iso, r){
   return w >= 10 ? {w, lo: Math.max(0, r.s - w), hi: Math.min(100, r.s + w)} : null;
 }
 // ---- 版面：一句結論 → 一條路線每天一條（點了展開細節）→ 全部路線的表（2026-12-23，使用者說以前每天一條的好看） ----
+// 平日放假的日子（人事行政總處辦公日曆表，data.gov.tw/dataset/14718）；每年公布下一年的就補進來，沒補只是不標
+const OFFDAY = {"2026-12-25": "行憲紀念日", "2027-01-01": "元旦", "2027-02-04": "小年夜", "2027-02-05": "除夕", "2027-02-08": "春節", "2027-02-09": "春節補假", "2027-02-10": "春節補假", "2027-03-01": "228 補假", "2027-04-05": "清明節", "2027-04-06": "兒童節補假", "2027-04-30": "勞動節補假", "2027-06-09": "端午節", "2027-09-15": "中秋節", "2027-09-28": "教師節", "2027-10-11": "國慶補假", "2027-10-25": "光復節", "2027-12-24": "行憲紀念日補假", "2027-12-31": "元旦補假"};
 // 列六天；週一開始就列七天，結論講到的週日才點得到
 const colN = base => dow(base) === 1 ? 7 : 6, WD1 = iso => wdn(iso).slice(-1), dow = iso => dobj(iso).getUTCDay(), isWkd = iso => [6, 0].includes(dow(iso));
 // 過了最晚出發時間：分數照舊（天氣沒變差），但不能再亮綠色寫「很適合」，也不推薦
@@ -795,14 +797,14 @@ const nws = L => L.filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`)
 // 每天一條：日期、天氣、主因、分數
 function dayHtml(P, D, today){
   const r = score(P, D, mode), late = r && tooLate(P, D, mode), on = sel.d === D && open, g = r && rangeOf(D, r);
-  return `<button type="button" class="row${late ? " late" : ""}" data-d="${D}" aria-expanded="${on}"><span class="dn"><b>${wdn(D)}</b><span>${md(D)}</span>${D === today ? "<i>今天</i>" : D === addDay(today, 1) ? "<i>明天</i>" : ""}</span>`
+  return `<button type="button" class="row${late ? " late" : ""}" data-d="${D}" aria-expanded="${on}"><span class="dn"><b>${wdn(D)}</b><span>${md(D)}</span>${D === today ? "<i>今天</i>" : D === addDay(today, 1) ? "<i>明天</i>" : ""}${OFFDAY[D] ? '<i class="off">放假</i>' : ""}</span>`
     + (r ? `<span class="wx"><b>${esc(wxOf(r.d))}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws([late && "今天來不及了", ...(late && r.lv <= 2 ? [] : causes(r, 2))]) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
       : `<span class="wx"><span>這天的預報查不到</span></span><span class="pt na"><b>–</b></span>`) + "</button>";
 }
 function tableHtml(cols){
   const t0 = tp(nowMs()).iso, cell = (m, P, D) => { const r = score(P, D, m), late = r && tooLate(P, D, m), on = sel.m === m && sel.p === P.id && sel.d === D;
-    return `<td><button type="button" class="c ${late ? "l4 late" : r ? "l" + r.lv : "na"}" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-pressed="${on}" aria-label="${esc(`${shortN(P)} ${wdn(D)} ${r ? `${r.s} 分 ${late ? "今天來不及" : LB2[r.lv]}` : "查不到"}`)}">${r ? r.s : "–"}</button></td>`; };
-  return `<h2>全部路線一起比</h2><table><thead><tr><td></td>${cols.map(D => `<th scope="col"${isWkd(D) ? ' class="we"' : ""}><b>${D === t0 ? "今天" : WD1(D)}</b>${+D.slice(8)}</th>`).join("")}</tr></thead>`
+    return `<td><button type="button" class="c ${late ? "l4 late" : r ? "l" + r.lv : "na"}" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-pressed="${on}" aria-label="${esc(`${shortN(P)} ${wdn(D)} ${OFFDAY[D] ? "放假 " : ""}${r ? `${r.s} 分 ${late ? "今天來不及" : LB2[r.lv]}` : "查不到"}`)}">${r ? r.s : "–"}</button></td>`; };
+  return `<h2>全部路線一起比</h2><table><thead><tr><td></td>${cols.map(D => `<th scope="col"${isWkd(D) || OFFDAY[D] ? ' class="we"' : ""}><b>${D === t0 ? "今天" : WD1(D)}</b>${+D.slice(8)}</th>`).join("")}</tr></thead>`
     + ["bike", "hike"].map(m => `<tbody><tr><th class="gh" colspan="${cols.length + 1}" scope="rowgroup">${m === "bike" ? "騎車" : "爬山"}</th></tr>${rowsOf(m, cols).map(P => `<tr><th scope="row">${esc(shortN(P))}</th>${cols.map(D => cell(m, P, D)).join("")}</tr>`).join("")}</tbody>`).join("")
     + `</table><p class="key"><span><i class="l0"></i>很適合</span><span><i class="l1"></i>可以去</span><span><i class="l2"></i>勉強</span><span><i class="l3"></i>不建議</span><span><i class="l4"></i>別去</span>${cols[0] === t0 && ["bike", "hike"].some(m => rowsOf(m, cols).some(P => tooLate(P, t0, m))) ? `<span><i class="late"></i>今天來不及</span>` : ""}</p>`;
 }
@@ -895,8 +897,9 @@ function detailHtml(P, iso, today, cols){
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
   const gt = r.lv <= 2 ? goTime(P, iso, st, C.cells, r) : null, goT = bt && !bt.ok ? null : gt;
   // 傳給朋友的字：和畫面同一套說法；路線只寫去哪，不寫從哪出發。今天的加上幾點看的，「現在到」晚點讀才不會誤會
-  const share = r.lv <= 2 && !late ? [`${shortN(P)} ${md(iso)} ${wdn(iso)}${iso === today ? `（${hm(tp(nowMs()).h)} 看的）` : ""}`, `${r.s} 分，${LB2[r.lv]}`, goT && go ? (r.lv === 2 ? cz : "") : vd, [r.lv <= 1 && go && cz ? `小問題：${cz}` : "", wxOf(d), tmp].filter(Boolean).join("・"), goT ? `${goT}` : "", note.join("・"), iso === today ? warnLine() : ""].filter(Boolean).join("\n") : "";
-  return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>
+  const share = r.lv <= 2 && !late ? [`${shortN(P)} ${md(iso)} ${wdn(iso)}${OFFDAY[iso] ? `・${OFFDAY[iso]}` : ""}${iso === today ? `（${hm(tp(nowMs()).h)} 看的）` : ""}`, `${r.s} 分，${LB2[r.lv]}`, goT && go ? (r.lv === 2 ? cz : "") : vd, [r.lv <= 1 && go && cz ? `小問題：${cz}` : "", wxOf(d), tmp].filter(Boolean).join("・"), goT ? `${goT}` : "", note.join("・"), iso === today ? warnLine() : ""].filter(Boolean).join("\n") : "";
+  return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>${OFFDAY[iso] ? `
+<p class="s off">${OFFDAY[iso]}${/補假$/.test(OFFDAY[iso]) ? "" : "放假"}</p>` : ""}
 <p class="v">${esc(vd)}</p>
 <p class="s dup">${[r.lv <= 1 && go && cz ? cz : "", wxOf(d), tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
@@ -926,8 +929,8 @@ function render(){
   list.innerHTML = cols.length ? cols.map(D => dayHtml(P, D, today)).join("") : "";
   dt.innerHTML = cols.length ? detailHtml(P, sel.d, today, cols) : ""; dt.hidden = !cols.length || !open;
   if (cols.length) list.querySelector(`[data-d="${sel.d}"]`).after(dt);
-  // 平日先看週末，現在雨況放下面；六日當天要出門，雨況提到最前面
-  (isWkd(today) && cols[0] === today ? $("head") : $("info")).after($("now"));
+  // 平日先看週末，現在雨況放下面；六日和放假當天要出門，雨況提到最前面
+  ((isWkd(today) || OFFDAY[today]) && cols[0] === today ? $("head") : $("info")).after($("now"));
   const age = ASOF ? (nowMs() - ASOF.ms) / 36e5 : 99, mt = $("meta"), t = ASOF ? DATA.time.replace(/\s*\(.\)\s*/, " ") : "查不到";
   mt.className = "meta" + (age > 30 ? " bad" : "");
   // 每日排程連續兩天以上沒更新：頁面最上面明顯提示
