@@ -65,6 +65,8 @@ J.push(["七成但模式說可能下","2026-12-23T09:10"],["天亮前正在下�
 // 亂數天氣：RANDOM=幾種（預設 40）、FROM=從幾號開始；ONLY=亂12 只跑那一種
 for(let i=+process.env.FROM||1,z=i+ +(process.env.RANDOM||40);i<z;i++){const c=randomCase(i,FIX);M["亂"+i]=c.make;J.push(["亂"+i,c.T])}
 if(process.env.ONLY)J.splice(0,J.length,...J.filter(x=>x[0]===process.env.ONLY));
+// SHARD=2/3：分三份各跑各的，這是第二份。照順序輪流分，三份加起來剛好是全部；寫錯就停，免得默默少跑
+const [sk,sn]=(process.env.SHARD||"1/1").split("/").map(Number);if(!(Number.isInteger(sk)&&Number.isInteger(sn)&&sk>=1&&sk<=sn))throw new Error("SHARD 要寫成 1/3 這樣");const mine=(_,i)=>i%sn===sk-1;J.splice(0,J.length,...J.filter(mine));
 const add=(k,w)=>(bad[k]=bad[k]||[]).push(w);
 // 電腦忙的時候網路閒了畫面還沒畫好：等到有格子或寫過期。等不到就照樣往下，由「整頁沒有格子」抓
 const go=async(p,again)=>{await(again?p.reload({waitUntil:"networkidle"}):p.goto(url,{waitUntil:"networkidle"}));await p.waitForFunction(()=>document.querySelector("#tbl .c")||/過期/.test(document.querySelector("#head")?.innerText||""),null,{timeout:15000}).catch(()=>{});};
@@ -146,7 +148,7 @@ for(const k of ["分享","取消","連點","分享壞掉","複製","都不行","
  const many={};for(let i=1;i<=14;i++)many["2026-12-"+String(i).padStart(2,"0")+" gd"]={s:80,v:"0"};p=await open("2026-12-23T19:00",JSON.stringify(many));await p.evaluate(()=>{Object.defineProperty(navigator,"clipboard",{value:{writeText:()=>Promise.reject(new Error("x"))}})});await p.click("#fb [data-copy]");await p.waitForFunction(()=>document.querySelector("#fb .log")?.innerText.split("\n").length===14,null,{timeout:5000}).catch(()=>{});if((await st(p))[0].split("\n").length!==14||!/下面/.test(await p.innerText("#fbS")))add("不能複製時沒全部列出",(await st(p))[0]);await p.close();
  D.VERIFY.p={};p=await open("2026-12-23T19:00");if(!/讀不到/.test(await p.innerText("#fb")))add("沒分數時沒說明","");await c.close()}
 }];
-const q=J.slice();await Promise.all([...[1,2,3,4,5,6].map(async()=>{while(q.length)await run(...q.shift())}),...(process.env.ONLY?[]:rest.map(f=>f()))]);
+const q=J.slice();await Promise.all([...[1,2,3,4,5,6].map(async()=>{while(q.length)await run(...q.shift())}),...(process.env.ONLY?[]:rest.filter(mine).map(f=>f()))]);
 await b.close();srv.close();
 console.log("情境",J.length,"格",n);for(const [k,L] of Object.entries(bad))console.log("矛盾",k,L.length,"\n  "+L.slice(0,3).join("\n  "));console.log("矛盾種類",Object.keys(bad).length);// 一格都沒點到也算沒過
 process.exit(Object.keys(bad).length||n<(process.env.ONLY?1:1000)?1:0);

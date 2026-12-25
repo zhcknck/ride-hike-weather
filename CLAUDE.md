@@ -13,7 +13,7 @@ last-verified: 2026-12-22
 ## 測試與部署
 - 驗收：`node --test test/transform.test.mjs`；`node test/parity.mjs 舊頁面.html`（不同 0 組；例外：昨晚 21:30 後的實況還有雨時，隔天 00:30 那組會差在路濕，是同意過的差異；`last` 有雨時今天也會差在前一晚的雨；前一晚有雨、今天乾時，騎車過 10 點、爬山過中午會差在不扣路濕）。
 - 上線前 pages.yml 會跑單元測試和 `node test/site.mjs`；推送時再跑 `test/screen.mjs`（造各種天氣，逐格找畫面文字的矛盾）和 `test/offline.mjs`（斷網、弱訊號）。不過就不部署。
-- `test/screen.mjs` 每次另外跑 40 種亂數天氣（`test/random-weather.mjs`，同一號每次一樣）。找新矛盾：`FROM=1000 RANDOM=100`；重跑某一號：`FROM=12 RANDOM=1 ONLY=亂12`。
+- `test/screen.mjs` 每次另外跑 40 種亂數天氣（`test/random-weather.mjs`，同一號每次一樣）。找新矛盾：`FROM=1000 RANDOM=100`；重跑某一號：`FROM=12 RANDOM=1 ONLY=亂12`。上線時分三台跑，`SHARD=1/3` 是第一份；本機不寫就是全部。
 - 使用者抓到畫面矛盾：先在 `test/screen.mjs` 補規則、確認抓得到，再修。
 - 部署：main 有新 commit 上 GitHub 就上線（pages.yml）；抓資料的 workflow 也會部署。
 

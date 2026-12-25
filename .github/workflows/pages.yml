@@ -18,6 +18,11 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read
+    # 分三台同時跑：一台要 5 分鐘，天氣情境再加下去會撞到上面的時限
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,8 +32,9 @@ jobs:
         with:
           node-version: 22
       - run: npm install --prefix "$RUNNER_TEMP/pw" --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
-      - run: PW_DIR="$RUNNER_TEMP/pw" node test/screen.mjs
-      - run: PW_DIR="$RUNNER_TEMP/pw" node test/offline.mjs
+      - run: PW_DIR="$RUNNER_TEMP/pw" SHARD=${{ matrix.part }}/${{ strategy.job-total }} node test/screen.mjs
+      - if: matrix.part == 1
+        run: PW_DIR="$RUNNER_TEMP/pw" node test/offline.mjs
   deploy:
     needs: screen
     if: ${{ !cancelled() && (needs.screen.result == 'success' || needs.screen.result == 'skipped') }}
