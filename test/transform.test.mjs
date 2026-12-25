@@ -2,7 +2,7 @@
 import {boot} from "../scripts/lib/engine.mjs"; import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation, lastNight} from "../scripts/lib/forecast.mjs";
 import {rain, rainRetry, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile, getJson} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile, getJson} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust, offdayLate} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -212,4 +212,8 @@ test("最上面講哪幾天：平常講週末，連假講整段", () => {
     ["2027-02-01", "2/4 2/5 2/6 2/7", "春節"], ["2027-02-02", "2/4 2/5 2/6 2/7 2/8", "春節"], ["2027-02-04", "2/4 2/5 2/6 2/7 2/8 2/9 2/10", "春節"], ["2027-02-05", "2/5 2/6 2/7 2/8 2/9 2/10", "春節"], ["2027-02-10", "2/10", "春節"], ["2027-02-11", "2/13 2/14"], ["2027-02-22", "2/27 2/28", "228"], ["2027-02-23", "2/27 2/28 3/1", "228"], ["2027-02-28", "2/28 3/1", "228"], ["2027-03-01", "3/1", "228"],
     ["2027-03-31", "4/3 4/4 4/5 4/6", "清明節"], ["2027-04-26", "4/30 5/1 5/2", "勞動節"], ["2027-06-07", "6/12 6/13"], ["2027-06-09", "6/12 6/13"], ["2027-09-28", "10/2 10/3"], ["2027-10-08", "10/9 10/10 10/11", "國慶"], ["2027-10-20", "10/23 10/24 10/25", "光復節"], ["2027-12-23", "12/24 12/25 12/26", "行憲紀念日"], ["2027-12-29", "12/31 1/1 1/2", "元旦"]]) {
     assert.equal(go(b), want, b); const h = X.holOf(b); assert.equal(h ? h.name : undefined, name, b + " 叫什麼"); }
+});
+test("12 月還沒補明年的放假日要提醒", () => {
+  const X = boot(JSON.parse(fs.readFileSync(new URL("./fixture-screen.json", import.meta.url), "utf8"))), n = (d, O = X.OFFDAY) => offdayLate(O, d).length;
+  assert.equal(n("2026-12-27"), 0); assert.equal(n("2027-11-28"), 0); assert.equal(n("2027-12-05", {"2027-12-31": "元旦補假"}), 1); assert.equal(n("2027-12-05", {"2027-12-31": "元旦補假", "2028-02-28": "228"}), 0);
 });

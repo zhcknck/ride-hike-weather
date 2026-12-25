@@ -8,6 +8,8 @@ function rainDir(s){
   const over = s.wet >= RULE.minCalls && s.wetButDry / s.wet >= RULE.wetButDry, under = s.dry >= RULE.minCalls && s.dryButWet / s.dry >= RULE.dryButWet;
   return s.wet + s.dry < RULE.minN || over === under ? 0 : over ? -1 : 1;
 }
+// 12 月還沒有明年的放假日就要提醒：沒補也不會壞，只是連假會悄悄變回只講週末，沒人會發現
+export const offdayLate = (OFF, today) => { const y = +today.slice(0, 4) + 1; return today.slice(5, 7) === "12" && !Object.keys(OFF).some(d => d.startsWith(y + "-")) ? [`app.js 的 OFFDAY 還沒有 ${y} 年的放假日，照 README 補上`] : []; };
 export function adjust(T, S, today){
   // 調過一次就等 4 週：統計只看預報準不準，不會因為調了旋鈕而變好，
   // 拿同一批週末重複算會一路推到底

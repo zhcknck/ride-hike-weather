@@ -1133,6 +1133,6 @@ function renderFb(msg = ""){
   });
 }
 render();
-return {PLACES, score, tp, nowMs, bft, verifyRows, addDay, dobj, weeklyStats, sun, daysBetween, colN, goalDays, holOf};
+return {PLACES, score, tp, nowMs, bft, verifyRows, addDay, dobj, weeklyStats, sun, daysBetween, colN, goalDays, holOf, OFFDAY};
 }
 if (typeof globalThis !== "undefined") globalThis.bootWeather = bootWeather;
