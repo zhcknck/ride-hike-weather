@@ -2,7 +2,7 @@
 import {boot} from "../scripts/lib/engine.mjs"; import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
 import {table3h, tableWeek, findLocation, lastNight} from "../scripts/lib/forecast.mjs";
 import {rain, rainRetry, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
-import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
+import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile, getJson} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
 const H = 3600e3, cells = s => s.trim().split(/\s+/).slice(1), iso = ms => new Date(ms + 8 * H).toISOString().slice(0, 19) + "+08:00";
 const T0 = Date.parse("2026-12-22T06:00:00+08:00");
@@ -76,6 +76,20 @@ test("國家公園檔案下載：單筆物件也要能讀，錯誤訊息不含�
     globalThis.fetch = async () => new Response("no", {status: 404});
     await assert.rejects(cwaFile("F-B0053-041"), e => /404/.test(e.message) && !/SECRET/.test(e.message));
   } finally { globalThis.fetch = real; process.env.CWA_KEY = old ?? ""; }
+});
+test("太多人在用（429）要等超過一分鐘再放棄，其他錯照舊", async () => {
+  const old = globalThis.fetch, run = async (list, host = "api.open-meteo.com", pause = true) => { const waits = []; let n = 0; globalThis.fetch = async () => { const s = list[Math.min(n++, list.length - 1)]; return {ok: s === 200, status: s, text: async () => '{"a":1}'}; };
+    let r; try { r = (await getJson(`https://${host}/forecast?k=SECRET`, pause ? {pause: async ms => { waits.push(ms); }} : {})).a; } catch (e) { r = e.message; } return {r, n, sum: waits.reduce((a, b) => a + b, 0)}; };
+  try {
+    const a = await run([429, 429, 200]); assert.equal(a.r, 1); assert.ok(a.sum > 60e3 && a.sum <= 90e3, `等了 ${a.sum}`);
+    const b = await run([429]); assert.equal(b.r, "forecast：HTTP 429"); assert.equal(b.n, 3);
+    const c = await run([502, 200]); assert.equal(c.r, 1); assert.equal(c.sum, 3000);
+    const e = await run([429], "opendata.cwa.gov.tw"); assert.equal(e.n, 3); assert.equal(e.sum, 9000);
+    // 沒指定怎麼等時真的有等：換掉計時器，看它要等多久
+    const real = globalThis.setTimeout, got = []; globalThis.setTimeout = (f, ms) => { got.push(ms); return real(f, 0); };
+    try { await run([429], undefined, false); } finally { globalThis.setTimeout = real; } assert.deepEqual(got.filter(x => x === 35000), [35000, 35000]);
+    const d = await run([404]); assert.equal(d.n, 1); assert.equal(d.sum, 0);
+  } finally { globalThis.fetch = old; }
 });
 test("哪些預報不是今天的", () => {
   const om = {start: "2026-12-22T00:00"}, G = {...F, om, warnAt: "2026-12-22"}, mm = {start: "2026-12-22T00:00"};

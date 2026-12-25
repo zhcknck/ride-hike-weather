@@ -25,10 +25,11 @@ export const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n *
 
 // 錯誤訊息只印網址的資料集代碼，不印 query：授權碼在 query 裡，repo 公開時 log 任何人都看得到
 const label = u => new URL(u).pathname.split("/").pop();
-export async function getJson(url, {tries = 3, timeout = 30000} = {}){
+// Open-Meteo 免費版照每分鐘算次數，GitHub 的機器共用網址，別人用太兇我們也會吃 429：等超過一分鐘再試才有用。氣象署不是這樣算，照舊，免得整支超過 10 分鐘被砍
+export async function getJson(url, {tries = 3, timeout = 30000, pause = ms => new Promise(r => setTimeout(r, ms))} = {}){
   let last;
   for (let i = 0; i < tries; i++){
-    if (i) await new Promise(r => setTimeout(r, 3000 * i));
+    if (i) await pause(last === "HTTP 429" && /open-meteo\.com$/.test(new URL(url).hostname) ? 35000 : 3000 * i);
     try {
       const r = await fetch(url, {signal: AbortSignal.timeout(timeout)});
       if (!r.ok) { last = `HTTP ${r.status}`; if ([401, 403, 404].includes(r.status)) break; continue; }
