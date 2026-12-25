@@ -736,21 +736,33 @@ function rangeOf(iso, r){
   return w >= 10 ? {w, lo: Math.max(0, r.s - w), hi: Math.min(100, r.s + w)} : null;
 }
 // ---- 版面：一句結論 → 一條路線每天一條（點了展開細節）→ 全部路線的表（2026-12-23，使用者說以前每天一條的好看） ----
-// 平日放假的日子（人事行政總處辦公日曆表，data.gov.tw/dataset/14718）；每年公布下一年的就補進來，沒補只是不標
+// 平日放假的日子（人事行政總處辦公日曆表，data.gov.tw/dataset/14718）；每年公布下一年的就補進來，沒補就不標放假，連假也只講週末
 const OFFDAY = {"2026-12-25": "行憲紀念日", "2027-01-01": "元旦", "2027-02-04": "小年夜", "2027-02-05": "除夕", "2027-02-08": "春節", "2027-02-09": "春節補假", "2027-02-10": "春節補假", "2027-03-01": "228 補假", "2027-04-05": "清明節", "2027-04-06": "兒童節補假", "2027-04-30": "勞動節補假", "2027-06-09": "端午節", "2027-09-15": "中秋節", "2027-09-28": "教師節", "2027-10-11": "國慶補假", "2027-10-25": "光復節", "2027-12-24": "行憲紀念日補假", "2027-12-31": "元旦補假"};
-// 列六天；週一開始就列七天，結論講到的週日才點得到
-const colN = base => dow(base) === 1 ? 7 : 6, WD1 = iso => wdn(iso).slice(-1), dow = iso => dobj(iso).getUTCDay(), isWkd = iso => [6, 0].includes(dow(iso));
+// 列六天；週一開始就列七天，結論講到的週日才點得到；連假有預報的日子也都要列到
+const colN = base => { const h = holOf(base); return Math.max(dow(base) === 1 ? 7 : 6, h ? daysBetween(base, h.z) + 1 : 0); }, WD1 = iso => wdn(iso).slice(-1), dow = iso => dobj(iso).getUTCDay(), isWkd = iso => [6, 0].includes(dow(iso));
 // 過了最晚出發時間：分數照舊（天氣沒變差），但不能再亮綠色寫「很適合」，也不推薦
 const tooLate = (P, D, m) => { const g = lastGo(P, D, m); return !!(g && g.late); };
 const topOf = (m, list, D) => { let b = null; list.forEach(P => { const r = score(P, D, m), late = r && tooLate(P, D, m); if (r && (!b || (b.late && !late) || (b.late === late && r.s > b.r.s))) b = {P, r, D, late}; }); return b; };
 const mainOf = m => PLACES[m].filter(p => !p.other);
-// 週五、週六再叫人「週五再看」沒意義，改成出門前
-const again = () => [5, 6].includes(dow(tp(nowMs()).iso)) ? "出門前" : "週五";
-// 要下結論的日子：平日看這個週末；週六看六日兩天；週日只看當天
-const goalDays = base => dow(base) === 0 ? [base] : [addDay(base, 6 - dow(base)), addDay(base, 7 - dow(base))];
+// 平日放假接著週末、連續 3 天以上才算連假；單獨放一天的不算
+const isOff = D => isWkd(D) || !!OFFDAY[D];
+function longOff(D){
+  if (!isOff(D)) return null; let a = D, z = D;
+  while (isOff(addDay(a, -1))) a = addDay(a, -1);
+  while (isOff(addDay(z, 1))) z = addDay(z, 1);
+  const L = Array.from({length: daysBetween(a, z) + 1}, (_, i) => addDay(a, i)), nm = L.map(x => OFFDAY[x]).filter(Boolean);
+  return L.length >= 3 && nm.length ? {z, L, name: (nm.find(x => /春節/.test(x)) || nm[0]).replace(/ ?(連假)?補假$/, "")} : null;
+}
+// 要下結論的日子：平日看這個週末；週六看六日兩天；週日只看當天。碰到連假就看整段（2026-12-25 使用者同意），只看表上有的日子
+const holOf = b => longOff(b) || (dow(b) === 0 ? null : longOff(addDay(b, 6 - dow(b))));
+const goalDays = cols => { const b = cols[0], h = holOf(b), L = h ? h.L.filter(D => cols.includes(D)) : []; return L.length ? L : dow(b) === 0 ? [b] : [addDay(b, 6 - dow(b)), addDay(b, 7 - dow(b))]; };
+// 前一天再看最準；已經是前一天了就改成出門前
+const again = cols => { const eve = addDay(goalDays(cols)[0], -1); return tp(nowMs()).iso >= eve ? "出門前" : wdn(eve); };
 // 同一天各條路線差到不同級（可以去／勉強／不建議）：結論要寫出是哪一條，不然像在說每條都一樣
 const split = (m, x) => new Set(mainOf(m).map(P => { const r = score(P, x.D, m); return !r || tooLate(P, x.D, m) ? 3 : Math.min(3, Math.max(1, r.lv)); })).size > 1;
 const onlyOne = (m, x) => mainOf(m).filter(P => { const r = score(P, x.D, m); return r && r.lv <= 1 && !tooLate(P, x.D, m); }).length === 1;
+// 「週六會下雨」；原因是數字開頭就空一格，免得黏成「週六1 小時內會下雨」
+const dayCs = (x, c) => wdn(x.D) + (/^\d/.test(c) ? " " : "") + c;
 // 一句結論：哪天去、去哪、另一天為什麼不行
 function verdict(m, D2){
   const [A, B] = D2.map(D => topOf(m, mainOf(m), D)), day = x => wdn(x.D), nm = x => shortN(x.P).replace(/^往/, ""), at = x => m === "hike" || split(m, x) ? nm(x) : "", cs = x => causes(x.r, x.r.lv >= 3 ? 2 : 1), why = x => cs(x).join("、") || "預報不好",
@@ -767,19 +779,37 @@ function verdict(m, D2){
     return `兩天都不太理想，${day(g)}${at(g) ? "去" + at(g) : ""}勉強可以，${why(g)}`; }
   // 兩天主因一樣就合起來講，不一樣就各講各的，免得變成「會下雨、可能下雨」
   const a = cs(A), b = cs(B), same = a.filter(c => b.includes(c));
-  return `兩天都${A.r.lv === 4 && B.r.lv === 4 ? "別去" : "不建議"}，${a[0] === b[0] ? same.join("、") || "預報不好" : `${day(A)}${a[0] || "預報不好"}、${day(B)}${b[0] || "預報不好"}`}`;
+  return `兩天都${A.r.lv === 4 && B.r.lv === 4 ? "別去" : "不建議"}，${a[0] === b[0] ? same.join("、") || "預報不好" : `${dayCs(A, a[0] || "預報不好")}、${dayCs(B, b[0] || "預報不好")}`}`;
+}
+// 連假：可以去的、勉強的、不行的各講一句；原因只在一處講，不然會變成「可能有短暫雨；…可能下雨」
+function longVerdict(m, Ds){
+  const top = Ds.map(D => topOf(m, mainOf(m), D)), late = !!(top[0] && top[0].late), Ls = late ? Ds.slice(1) : Ds, X = (late ? top.slice(1) : top).filter(Boolean), pre = late ? "今天來不及了；" : "";
+  if (!X.length) return late ? "今天來不及了" : "查不到預報";
+  if (Ls.length < 3) { const v = verdict(m, Ls); return pre + (Ls.length === 1 ? wdn(Ls[0]) : late && /^兩天/.test(v) ? "後面" : "") + v; }
+  const day = x => wdn(x.D), nm = x => shortN(x.P).replace(/^往/, ""), at = x => m === "hike" || split(m, x) ? nm(x) : "", cs = x => { const c = causes(x.r, x.r.lv >= 3 ? 2 : 1); return c.length ? c : ["預報不好"]; }, best = L => L.reduce((a, b) => b.r.s > a.r.s ? b : a);
+  const run = L => L.length >= 3 && daysBetween(L[0], L[L.length - 1]) === L.length - 1 ? `${wdn(L[0])}到${wdn(L[L.length - 1])}` : L.map(wdn).join("、"), who = L => L.length === Ls.length ? `${late ? "後面 " : ""}${L.length} 天都` : run(L.map(x => x.D)), all = L => L.length === Ls.length ? who(L) : "", each = L => "：" + L.map(x => day(x) + (at(x) || "都行")).join("、"), one = L => L.every(x => at(x) === at(L[0]));
+  // 每天的主因一樣才合起來講；次要的（路面濕）每天都有也不能拿來代表
+  const why = L => { const c = L.map(cs), f = c.map(z => z[0]), same = c[0].filter(k => c.every(z => z.includes(k))), g = [...new Set(f)], n = g.map(k => f.filter(z => z === k).length), k = n.indexOf(Math.max(...n)), wet = f.filter(z => /^(?!正在).*(下雨|短暫雨|零星雨|有雨|雨量不小)$/.test(z)).length; // 「還沒有降雨機率」「雨況不明」不算有雨
+    return g.length === 1 ? same.join("、") : wet === L.length ? ["都有下雨機會", ...same.filter(z => !/雨/.test(z))].join("、") : L.length > 3 ? (n[k] * 2 > L.length ? "多半" + g[k] : wet * 2 > L.length ? "多半有下雨機會" : g.length === 2 ? `有的${g[0]}、有的${g[1]}` : "每天原因不一樣") : g.map(z => { const d = L.filter((x, i) => f[i] === z); return d.slice(0, -1).map(x => day(x) + "、").join("") + dayCs(d[d.length - 1], z); }).join("，"); };
+  const G = X.filter(x => x.r.lv <= 1), M = X.filter(x => x.r.lv === 2), B = X.filter(x => x.r.lv >= 3), no = Ls.filter(D => !X.some(x => x.D === D)), out = [];
+  if (G.length) { const b = best(G), o = one(G), far = G.length > 1 && G.every(x => x === b || b.r.s - x.r.s >= 10);
+    const ls = !o && (m === "bike" || G.length <= 3); out.push(`${ls ? all(G) : who(G)}可以去${o ? at(G[0]) : ""}${ls ? each(G) : !o ? `，${day(b)}的${at(b)}最好` : far && !(m === "bike" && at(b)) ? `，${day(b)}最好` : ""}`); }
+  if (M.length) out.push(`${one(M) ? who(M) : all(M)}勉強可以${one(M) ? at(M[0]) && "去" + at(M[0]) : each(M)}${B.length ? "" : "，" + why(M)}`);
+  if (B.length) { const w = why(B); out.push(`${who(B)}${B.every(x => x.r.lv === 4) ? "別去" : "不建議"}${/^週/.test(w) ? "：" : "，"}${w}`); }
+  if (no.length) out.push(run(no) + "查不到預報");
+  return pre + out.join("；");
 }
 function headHtml(cols){
   if (!cols.length) return `<p class="k">預報過期了</p>`;
-  const t0 = tp(nowMs()).iso, D2 = goalDays(cols[0]), w = Math.max(0, ...D2.flatMap(D => ["bike", "hike"].map(m => { const b = topOf(m, mainOf(m), D), g = b && rangeOf(D, b.r); return g ? g.w : 0; })));
-  const lab = D2.length === 1 ? `${D2[0] === t0 ? "今天" : "明天"} ${wdn(D2[0])} ${md(D2[0])}` : `${isWkd(t0) && D2[0] > addDay(t0, 1) ? "下個" : "這個"}週末 ${md(D2[0])}–${md(D2[1])}`;
-  return `<p class="k">${lab}</p>${["bike", "hike"].map(m => `<p class="vd"><b>${m === "bike" ? "騎車" : "爬山"}</b><span>${esc(verdict(m, D2))}</span></p>`).join("")}${w ? `<p class="hy">還早，分數可能上下 ${w} 分，${again()}再看會比較準</p>` : ""}`;
+  const t0 = tp(nowMs()).iso, D2 = goalDays(cols), H = holOf(cols[0]), rest = H ? H.L.filter(D => D >= cols[0]) : [], hol = rest.length > 1 && rest.some(D => !isWkd(D)), end = D2[D2.length - 1], w = Math.max(0, ...D2.flatMap(D => ["bike", "hike"].map(m => { const b = topOf(m, mainOf(m), D), g = b && rangeOf(D, b.r); return g ? g.w : 0; })));
+  const lab = hol ? `${H.name}連假 ${md(rest[0])}–${md(H.z)}` : D2.length === 1 ? `${D2[0] === t0 ? "今天" : "明天"} ${wdn(D2[0])} ${md(D2[0])}` : `${isWkd(t0) && D2[0] > addDay(t0, 1) ? "下個" : "這個"}週末 ${md(D2[0])}–${md(D2[1])}`;
+  return `<p class="k">${lab}</p>${["bike", "hike"].map(m => `<p class="vd"><b>${m === "bike" ? "騎車" : "爬山"}</b><span>${esc((hol ? longVerdict : verdict)(m, D2))}</span></p>`).join("")}${hol && cols.includes(end) && end < H.z ? `<p class="hy">${md(addDay(end, 1))} ${addDay(end, 1) === H.z ? "" : "以後"}還沒有預報</p>` : ""}${w ? `<p class="hy">還早，分數可能上下 ${w} 分，${again(cols)}再看會比較準</p>` : ""}`;
 }
 // 表格列：騎車主路線；爬山只列第一天和週末各自最好的山＋七星山、大屯山。自己從「其他路線」點的那條排在最後
 const HOME = {bike: "gd", hike: "qx"};
 function rowsOf(m, cols, own = true){
   const L = mainOf(m), get = id => PLACES[m].find(p => p.id === id), mine = own && get(pick[m]), cur = own && sel && sel.m === m && get(sel.p); // 正在看的那條一定留著，調來回時間時才不會從表格消失
-  const base = m === "bike" ? L : [...[cols[0], ...goalDays(cols[0])].map(D => (topOf(m, L, D) || {}).P), get("qx"), get("dt")];
+  const base = m === "bike" ? L : [...[cols[0], ...goalDays(cols)].map(D => (topOf(m, L, D) || {}).P), get("qx"), get("dt")];
   // 順序固定，不照分數排：按鈕每天換位置會點錯
   return [...new Set([...PLACES[m].filter(p => base.includes(p)), cur, mine].filter(Boolean))];
 }
@@ -894,7 +924,7 @@ function detailHtml(P, iso, today, cols){
   const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t + (bt.ok && st.p >= 30 ? `，降雨 ${st.p}%` : "")].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
-  const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again()}再看` : ""].filter(Boolean);
+  const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again(cols)}再看` : ""].filter(Boolean);
   const gt = r.lv <= 2 ? goTime(P, iso, st, C.cells, r) : null, goT = bt && !bt.ok ? null : gt;
   // 傳給朋友的字：和畫面同一套說法；路線只寫去哪，不寫從哪出發。今天的加上幾點看的，「現在到」晚點讀才不會誤會
   const share = r.lv <= 2 && !late ? [`${shortN(P)} ${md(iso)} ${wdn(iso)}${OFFDAY[iso] ? `・${OFFDAY[iso]}` : ""}${iso === today ? `（${hm(tp(nowMs()).h)} 看的）` : ""}`, `${r.s} 分，${LB2[r.lv]}`, goT && go ? (r.lv === 2 ? cz : "") : vd, [r.lv <= 1 && go && cz ? `小問題：${cz}` : "", wxOf(d), tmp].filter(Boolean).join("・"), goT ? `${goT}` : "", note.join("・"), iso === today ? warnLine() : ""].filter(Boolean).join("\n") : "";
@@ -1103,6 +1133,6 @@ function renderFb(msg = ""){
   });
 }
 render();
-return {PLACES, score, tp, nowMs, bft, verifyRows, addDay, dobj, weeklyStats, sun, daysBetween};
+return {PLACES, score, tp, nowMs, bft, verifyRows, addDay, dobj, weeklyStats, sun, daysBetween, colN, goalDays, holOf};
 }
 if (typeof globalThis !== "undefined") globalThis.bootWeather = bootWeather;

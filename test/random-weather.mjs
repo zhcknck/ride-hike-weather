@@ -21,8 +21,9 @@ export function startAt(D, k, s){
 }
 
 // 回傳 {T: 打開頁面的時間, make: 造出那份資料}
-export function randomCase(n, FIX){
-  const r = rng(n * 7919), pick = L => L[Math.floor(r() * L.length)], k = Math.floor(r() * 14), s = pick([0, 6, 6, 12, 12, 18]);
+// k0：整份再往後移幾天，拿來測指定的連假
+export function randomCase(n, FIX, k0 = 0){
+  const r = rng(n * 7919), pick = L => L[Math.floor(r() * L.length)], k = k0 + Math.floor(r() * 14), s = pick([0, 6, 6, 12, 12, 18]);
   // 平常看的都是當天的資料，偶爾是舊的；隔天清晨看昨天那份也很常見
   const old = r() < .7 ? 0 : 1 + Math.floor(r() * 4), h = old ? Math.floor(r() * 24) : s + Math.floor(r() * 12), t = D0 + (k + old) * DAY + h * 36e5, today = iso(t), hh = new Date(t).getUTCHours(), T = `${today}T${pad(hh)}:${pick(["05", "20", "35", "50"])}`;
   const make = () => {

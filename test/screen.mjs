@@ -7,7 +7,7 @@ const FIX = fs.readFileSync(path.join(ROOT, "test/fixture-screen.json"), "utf8")
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, path.normalize(new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html")));
   if (!f.startsWith(path.resolve(ROOT)) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, {"content-type": TYPE[path.extname(f)] || "application/octet-stream"}); r.end(fs.readFileSync(f)); });
 await new Promise(k => srv.listen(0, "127.0.0.1", k)); const url = `http://127.0.0.1:${srv.address().port}/`;
-const b = await chromium.launch({channel: process.env.PW_CHANNEL || "chrome"}), bad = {}; let n = 0;
+const b = await chromium.launch({channel: process.env.PW_CHANNEL || "chrome"}), bad = {}; let n = 0, hs = 0;
 const slots=(D,f)=>{for(const p of Object.values(D.DATA.P)){const H=p.h,h0=+H["時間"].split(" ")[1].slice(0,2),base=Math.floor(h0/3)*3,one=(k,g)=>{const L=H[k].split(" ");H[k]=[L[0],...L.slice(1).map((v,i)=>{const t=base+3*i,r=f(Math.floor(t/24),t%24);return g(r)??v})].join(" ")};one("天氣狀況",r=>r.wx&&"天氣圖示，"+r.wx);one("降雨機率",r=>r.pop!=null?r.pop+"%":null)}return D};
 const week=(x,pop,wx)=>JSON.parse(JSON.stringify(x).replace(/\b\d+%/g,pop).replace(/天氣圖示，[^\s"]+/g,"天氣圖示，"+wx));
 const july=x=>JSON.parse(JSON.stringify(x).replace(/2026-12-/g,"2026-07-").replace(/\b12\/(\d\d)/g,"7/$1"));
@@ -45,6 +45,8 @@ const M={原樣:D=>D,
  夏天傍晚正在下:D=>{slots(D,(k,h)=>({pop:h>=18?60:50,wx:"短暫雨"}));for(const s of Object.values(D.NOW.st))Object.assign(s,{m10:2,h1:5,h3:9});D.DATA=july(D.DATA);D.NOW.obs="2026-07-23T17:00:00+08:00";return D},
  昨晚下過雨剛過半夜:D=>{slots(D,()=>({pop:0,wx:"晴"}));for(const s of Object.values(D.NOW.st))Object.assign(s,{m10:0,h1:0,h3:9});D.NOW.obs="2026-12-23T21:30:00+08:00";return D},
  氣象署五級風模式沒風:D=>{M.氣象署四級風模式沒風(D);for(const P of Object.values(D.DATA.P))P.w["蒲福風級"]=P.w["蒲福風級"].replace(/ 4/g," 5");for(const g of Object.values(D.DATA.om.g))if(g.g)g.g=g.g.map((v,i)=>i%16<8?3:9);return D},
+ // 週日還沒有降雨機率、模式也沒雨、只有風大，不能跟前兩天一起說成「都有下雨機會」
+ 兩天飄雨一天還沒機率:D=>{slots(D,()=>({pop:40,wx:"短暫雨"}));for(const P of Object.values(D.DATA.P))P.w["降雨機率"]=P.w["降雨機率"].replace(/\d+%/g,"40%"),P.w["天氣狀況"]=P.w["天氣狀況"].replace(/天氣圖示，\S+/g,"天氣圖示，多雲");for(const g of Object.values(D.DATA.om.g))g.p=g.p.map(()=>0),g.g&&(g.g=g.g.map((v,i)=>i>=32&&i<40?17:3));return D},
  昨晚大雨早上換版:D=>{slots(D,()=>({pop:30,wx:"多雲"}));for(const g of Object.values(D.DATA.om.g))g.p=g.p.map(()=>0);D.DATA.last={day:"2026-12-22",p:Object.fromEntries(Object.keys(D.DATA.P).map(k=>[k,80])),om:{}};return D},
  昨晚大雨今天放晴:D=>{M.昨晚大雨早上換版(D);return slots(D,()=>({pop:0,wx:"晴"}))},
  山下大雨上山沒雨:D=>{slots(D,()=>({pop:10,wx:"多雲"}));const t={DATA:{P:{x:D.DATA.P["6301100"]}}};slots(t,()=>({pop:80,wx:"短暫雨"}));for(const [id,v,w] of [["E028","10%","多雲"],["6301100","80%","短暫雨"]]){const W=D.DATA.P[id].w;W["降雨機率"]=W["降雨機率"].replace(/\d+%/g,v);W["天氣狀況"]=W["天氣狀況"].replace(/天氣圖示，\S+/g,"天氣圖示，"+w)}return D},
@@ -64,6 +66,8 @@ J.push(["午後雷雨","2026-12-23T09:10"],["大雷雨","2026-12-23T09:10"],["�
 J.push(["七成但模式說可能下","2026-12-23T09:10"],["天亮前正在下又大風","2026-12-23T05:20"],["氣象署會下模式不會","2026-12-23T09:10"],["氣象署四級風模式沒風","2026-12-23T09:10"],["停更兩天又正在下","2026-12-25T10:20"],["第五天只到中午","2026-12-23T13:10"],["第五天早上會下","2026-12-23T13:10"],["第五天早上晴","2026-12-23T13:10"],["路濕又只有清早沒雨","2026-12-23T09:10"],["還沒到起點就在下","2026-12-23T11:20"],["夏天第五天只剩清早","2026-07-23T09:10"],["夏天傍晚正在下","2026-07-23T17:10"],["昨晚下過雨剛過半夜","2026-12-24T00:20"],["氣象署五級風模式沒風","2026-12-23T09:10"],["昨晚大雨早上換版","2026-12-23T08:10"],["昨晚只有模式說大雨","2026-12-23T08:10"],["昨晚大雨今天放晴","2026-12-23T08:10"],["昨晚大雨今天放晴","2026-12-23T10:20"],["昨晚大雨今天放晴","2026-12-23T12:10"],["山下大雨上山沒雨","2026-12-23T08:10"],["強風特報又側風三級","2026-12-23T08:10"],["強風特報風向不定","2026-12-23T08:10"],["強風特報風分兩筆扣","2026-12-23T08:10"],["今天大雨特報卻沒雨","2026-12-23T08:10"],["今天大雨特報卻沒雨","2026-12-24T05:30"],["今天大雨特報卻沒雨","2026-12-25T09:10"],["氣象署四級模式三級","2026-12-23T08:10"],["模式說白天有雨","2026-12-23T08:10"],["今天強風特報風卻小","2026-12-23T08:10"],["今天強風特報風卻小","2026-12-23T10:20"]);
 // 亂數天氣：RANDOM=幾種（預設 40）、FROM=從幾號開始；ONLY=亂12 只跑那一種
 for(let i=+process.env.FROM||1,z=i+ +(process.env.RANDOM||40);i<z;i++){const c=randomCase(i,FIX);M["亂"+i]=c.make;J.push(["亂"+i,c.T])}
+// 五六日以外的連假：春節七天、228 接週一。各跑亂數的四分之一
+for(let i=+process.env.FROM||1,z=i+Math.ceil(+(process.env.RANDOM||40)/4);i<z;i++)for(const [h,k0] of [["春節",36],["228",58]]){const c=randomCase(i,FIX,k0);M[h+"亂"+i]=c.make;J.push([h+"亂"+i,c.T])}
 if(process.env.ONLY)J.splice(0,J.length,...J.filter(x=>x[0]===process.env.ONLY));
 // SHARD=2/3：分三份各跑各的，這是第二份。照順序輪流分，三份加起來剛好是全部；寫錯就停，免得默默少跑
 const [sk,sn]=(process.env.SHARD||"1/1").split("/").map(Number);if(!(Number.isInteger(sk)&&Number.isInteger(sn)&&sk>=1&&sk<=sn))throw new Error("SHARD 要寫成 1/3 這樣");const mine=(_,i)=>i%sn===sk-1;J.splice(0,J.length,...J.filter(mine));
@@ -83,11 +87,36 @@ const run=async(m,T)=>{const p=await b.newPage({serviceWorkers:"block",viewport:
  const hm=x=>{const y=x&&x.match(/最晚(?:出發時間)? (\d+):(\d+)/);return y?+y[1]+y[2]/60:null},now=h+ +T.slice(14)/60;
  if(!R.out.length&&(m.startsWith("亂")||!/過期/.test(R.head)))add("整頁沒有格子",m+T);if(R.tog)add("每天一條點不開",m+T+R.tog);
  // 放假的平日要標出來，其他日子不能亂標
- const td0=T.slice(0,10),OFF={"2026-12-25":"行憲紀念日","2027-01-01":"元旦"},wk=d=>[0,6].includes(new Date(d+"T00:00:00Z").getUTCDay());for(const [d,x] of R.off)if(x!==!!OFF[d])add("放假標錯",m+T+d);for(const [d,x] of R.we)if(x!==(wk(d)||!!OFF[d]))add("表頭放假標錯",m+T+d);if(R.off.length&&R.nowTop!==(R.off[0][0]===td0&&(wk(td0)||!!OFF[td0])))add("放假當天雨況沒提到前面",m+T);
+ const td0=T.slice(0,10),OFF={"2026-12-25":"行憲紀念日","2027-01-01":"元旦","2027-02-04":"小年夜","2027-02-05":"除夕","2027-02-08":"春節","2027-02-09":"春節補假","2027-02-10":"春節補假","2027-03-01":"228 補假"},wk=d=>[0,6].includes(new Date(d+"T00:00:00Z").getUTCDay());for(const [d,x] of R.off)if(x!==!!OFF[d])add("放假標錯",m+T+d);for(const [d,x] of R.we)if(x!==(wk(d)||!!OFF[d]))add("表頭放假標錯",m+T+d);if(R.off.length&&R.nowTop!==(R.off[0][0]===td0&&(wk(td0)||!!OFF[td0])))add("放假當天雨況沒提到前面",m+T);
  if(/預報不好|undefined|NaN|null/.test(R.head))add("結論沒說清楚",m+T+R.head);
  // 同一天騎車兩條路線差一級以上（可以去／勉強／不建議），結論沒寫是哪條，等於說兩條都一樣
+ // 連假自己列，不問 app.js：[第一天, 最後一天]。只剩六日就當一般週末，只剩一天就寫那天
+ const day=x=>"日一二三四五六"[new Date(x+"T00:00:00Z").getUTCDay()],addD=(x,n)=>new Date(Date.parse(x+"T00:00:00Z")+n*864e5).toISOString().slice(0,10),f=x=>+x.slice(5,7)+"/"+ +x.slice(8),base=R.off.length?R.off[0][0]:"",sat=base&&day(base)!=="日"?addD(base,6-"日一二三四五六".indexOf(day(base))):base;
+ const HB=[["2026-12-25","2026-12-27"],["2027-01-01","2027-01-03"],["2027-02-04","2027-02-10"],["2027-02-27","2027-03-01"]],in1=(x,[a,z])=>x>=a&&x<=z,hb=base&&(HB.find(h=>in1(base,h))||(day(base)!=="日"&&HB.find(h=>in1(sat,h)))),rest=[];if(hb)for(let x=base>hb[0]?base:hb[0];x<=hb[1];x=addD(x,1))rest.push(x);const hol=rest.length>1&&rest.some(x=>!/[六日]/.test(day(x)))?hb:null,vis=rest.filter(x=>R.off.some(o=>o[0]===x));
  const bh=(R.head.match(/騎車\s*(.*?)\s*爬山/)||[])[1]||"",lvG=c=>Math.max(1,+c.match(/\bl(\d)/)[1]),mix={};for(const o of R.out)if(/^bike (gd|nh) /.test(o.id)){const d=o.id.split(" ")[2];(mix[d]=mix[d]||new Set).add(Math.min(3,lvG(o.cls)))}
- for(const [d,s] of Object.entries(mix)){const k="日一二三四五六"[new Date(d+"T00:00:00Z").getUTCDay()];if(s.size<2||!s.has(1)&&!s.has(2)||!/[六日]/.test(k)||!R.head.includes(+d.slice(5,7)+"/"+ +d.slice(8)))continue;const part=bh.replace(/(只查得到週.)：/,"$1").split(/[；、，：]/).find(x=>x.includes("週"+k))||bh;if(!/關渡|內湖/.test(part)&&!/不建議|別去|來不及/.test(part))add("只有一條能去卻沒說哪條",m+" "+T+" "+bh);if(s.has(1)&&/最好/.test(bh)&&!/只有/.test(bh))add("只有一條能去卻說最好",m+" "+T+" "+bh)}
+ const long=hol&&vis.length-/^今天來不及了/.test(bh)>2;for(const [d,s] of long?[]:Object.entries(mix)){const k="日一二三四五六"[new Date(d+"T00:00:00Z").getUTCDay()];if(s.size<2||!s.has(1)&&!s.has(2)||!(hol&&vis.includes(d))&&(!/[六日]/.test(k)||!R.head.includes(+d.slice(5,7)+"/"+ +d.slice(8))))continue;const part=bh.replace(/(只查得到週.)：/,"$1").split(/[；、，：]/).find(x=>x.includes("週"+k))||bh;if(!/關渡|內湖/.test(part)&&!/不建議|別去|來不及/.test(part))add("只有一條能去卻沒說哪條",m+" "+T+" "+bh);if(s.has(1)&&/最好/.test(bh)&&!/只有/.test(bh))add("只有一條能去卻說最好",m+" "+T+" "+bh)}
+ // 連假：最上面要講整段、每一天都講到，去不去、哪條路、為什麼都要和下面的表一樣
+ if(hol){hs++;const k=m+" "+T+" "+R.head;if(!R.head.includes("連假 "+f(rest[0])+"–"+f(hol[1])))add("連假沒講整段",k);
+  const nx=addD(vis[vis.length-1]||base,1);if(!vis.length){if(!/騎車 查不到預報 爬山 查不到預報/.test(R.head))add("連假沒說查不到",k)}else if(nx<=hol[1]){if(!new RegExp(f(nx)+" (以後)?還沒有預報").test(R.head))add("連假沒說哪天還沒預報",k);if(Object.values(D.DATA.P).some(P=>P.w&&P.w["日期"].includes(f(nx)+" ")))add("有預報卻說還沒有",k)}else if(/還沒有預報/.test(R.head))add("有預報卻說還沒有",k);
+  for(const [md,t] of [["bike",bh],["hike",(R.head.match(/爬山\s*(.*)/)||[])[1]||""]]){const v=t.split(/ (?:還早|\d+\/\d+)/)[0],O=d=>R.out.filter(o=>o.id.startsWith(md+" ")&&o.id.endsWith(d)&&/^bike (gd|nh) |^hike (?!xz|cl|wh)/.test(o.id)),lv=o=>/late|\bna\b/.test(o.cls)?9:Math.max(1,+(o.cls.match(/\bl(\d)/)||[])[1]),late=/^今天來不及了/.test(v),left=late?vis.slice(1):vis,said=new Set(late?[vis[0]]:[]);
+   for(const g of v.split("；")){if(/^今天來不及了$/.test(g))continue;const h=g.split("，")[0],n=(h.match(/(\d) 天都|(兩)天/)||[]),ds=new Set;if(n[0]){left.forEach(d=>ds.add(d));if((n[2]?2:+n[1])!==left.length)add("連假天數不對",k)}for(const y of h.matchAll(/週(.)到週(.)/g)){let on=false;for(const d of left){if(day(d)===y[1])on=true;if(on)ds.add(d);if(day(d)===y[2])on=false}}for(const d of left)if(g.includes("週"+day(d)))ds.add(d);ds.forEach(d=>said.add(d));
+    if(left.length<3||/查不到/.test(g))continue;const kind=/別去|不建議/.test(h)?3:/勉強/.test(h)?2:1,best=d=>Math.min(3,...O(d).map(lv));for(const d of ds)if(best(d)!==kind)add("連假說的和表上不一樣",k+" "+d);
+    // 有寫路線：那天那條真的是這一級；寫「都行」就要兩條都是
+    if(kind<3){const it=h.includes("：")?h.split("：")[1].split("、").map(x=>[[...ds].filter(d=>x.startsWith("週"+day(d))),x.slice(2)]):[[[...ds],h]];for(const [dd,x] of it)for(const d of dd){const L=O(d),nm=L.filter(o=>x.includes(o.ar.split(" ")[0].replace(/^往/,"")));if(!nm.length&&md==="bike"&&new Set(L.map(o=>Math.min(3,lv(o)))).size>1)add("連假沒講是哪條",k+" "+d);if(nm.some(o=>Math.min(3,lv(o))!==kind))add("連假講錯路線",k+" "+d);if(x.includes("都行")&&L.some(o=>Math.min(3,lv(o))!==kind))add("連假講錯路線",k+" "+d)}}
+    // 說哪天最好：那天真的是最高分
+    const tp=d=>O(d).filter(o=>lv(o)<9).sort((a,b)=>+b.lst.s-+a.lst.s)[0],bm=g.match(/週(.)(?:的(.+))?最好/);if(bm){const x=[...ds].find(d=>day(d)===bm[1]);if([...ds].some(d=>+tp(d).lst.s>+tp(x).lst.s)||bm[2]&&!O(x).some(o=>o.ar.includes(bm[2])&&o.lst.s===tp(x).lst.s))add("連假說的最好不是最高分",k)}
+    // 原因：每天自己最主要的那個，不能只講次要的；沒有雨的那天不能說成有雨。有不行的日子時，勉強的不另外講原因
+    if(kind>1){const why=/^[^，]*(?:別去|不建議)：/.test(g)?g.split("：")[1]:g.split("，").slice(1).join("，"),wet=c=>/^(?!正在).*(下雨|短暫雨|零星雨|有雨|雨量不小)$/.test(c),c1=[...ds].map(d=>[d,tp(d)]).filter(x=>x[1]).map(([d,o])=>[d,o.lst.wx.split(/° |溫度查不到 /).pop().split("・")[0]]),cs=c1.map(x=>x[1]),w1=why.split("、")[0],num=f=>cs.filter(f).length,half=n=>n*2>cs.length,bad=()=>add("連假原因講成次要的",k+" "+cs.join("/"));
+     if(!why){if(kind===3||!/別去|不建議/.test(v))add("連假沒講原因",k)}
+     else if(/^週/.test(why)){for(const s of why.split("，")){const [,D,c]=s.match(/^((?:週.、?)+) ?(.*)$/);for(const [d,x] of c1)if(D.includes("週"+day(d))&&x!==c)bad()}if(c1.some(([d])=>!why.includes("週"+day(d))))bad()}
+     else if(w1==="都有下雨機會"){if(num(wet)<cs.length)bad()}
+     else if(why==="多半有下雨機會"){if(!half(num(wet)))bad()}
+     else if(/^多半/.test(why)){if(!half(num(c=>c===why.slice(2))))bad()}
+     else if(/^有的/.test(why)){const L=why.split("、").map(x=>x.slice(2));if(cs.some(c=>!L.includes(c))||L.some(x=>!cs.includes(x)))bad()}
+     else if(why==="每天原因不一樣"){if(new Set(cs).size<3||half(num(wet))||cs.some(c=>half(num(x=>x===c))))bad()}
+     else if(num(c=>c===w1)<cs.length)bad()}}
+   if(said.size<vis.length)add("連假有一天沒講到",k)}}
+ else if(/連假/.test(R.head))add("不是連假卻寫連假",m+" "+T+" "+R.head);
  for(const L of R.head.split(/騎車|爬山/).slice(1)){const c=L.split(/[\s；，、]/).filter(x=>/雨|風|濕|霧|冷/.test(x));if(new Set(c).size<c.length&&/^\s*兩天都(別去|不建議)/.test(L))add("主因重複",m+" "+T+L);if(c.filter(x=>/^(會|可能).*下雨$|^可能有.*雨$/.test(x)).length>1)add("結論會下又可能下",m+" "+T+L);if(c.includes("強風")&&c.some(x=>/^風/.test(x)))add("主因兩個都是風",m+" "+T+L)}
  for(const o of R.out){const L=o.lst,wl=`${m} ${T.slice(5)} ${o.id}：${L.s} ${L.lb}｜${L.wx}｜${o.v}`,[,pi,di]=o.id.split(" ");if(m==="山下大雨上山沒雨"&&pi==="up"&&!/^[^\d]*雨/.test(L.wx))add("上山寫沒雨、山下在下",wl);
   if(/備用資料/.test(L.wx+o.v))add("看不懂的字",wl);if(L.n!==1||L.d!==di||L.rt!==pi||!L.under)add("點了沒展開在那天下面",wl+JSON.stringify(L));if(L.s!==o.cell||o.sc!==L.lb+L.s&&o.sc!==L.lb+" "+L.s||L.cls.match(/l\d/)?.[0]!==o.cls.match(/\bl\d/)?.[0])add("每天一條和表格、細節不同",wl+o.cell+o.sc);
@@ -150,5 +179,5 @@ for(const k of ["分享","取消","連點","分享壞掉","複製","都不行","
 }];
 const q=J.slice();await Promise.all([...[1,2,3,4,5,6].map(async()=>{while(q.length)await run(...q.shift())}),...(process.env.ONLY?[]:rest.filter(mine).map(f=>f()))]);
 await b.close();srv.close();
-console.log("情境",J.length,"格",n);for(const [k,L] of Object.entries(bad))console.log("矛盾",k,L.length,"\n  "+L.slice(0,3).join("\n  "));console.log("矛盾種類",Object.keys(bad).length);// 一格都沒點到也算沒過
+console.log("情境",J.length,"格",n,"連假",hs);if(!process.env.ONLY&&!hs)add("沒遇到連假，等於沒測","");for(const [k,L] of Object.entries(bad))console.log("矛盾",k,L.length,"\n  "+L.slice(0,3).join("\n  "));console.log("矛盾種類",Object.keys(bad).length);// 一格都沒點到也算沒過
 process.exit(Object.keys(bad).length||n<(process.env.ONLY?1:1000)?1:0);
