@@ -63,7 +63,7 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 .ic{width:28px;height:28px;display:block;margin:0 auto}.ic.sun{color:var(--sun)}.ic.pc,.ic.cl{color:var(--cloud)}.ic.rn{color:var(--acc)}
 .hr .r{color:var(--acc)}.hr .w{color:var(--y)}.hr .x{color:var(--r)}.hr .cur{background:var(--btn)}
 /* 今天過了的時段：灰字但看得清楚，不用半透明 */
-.hr .old,.hr .old .ic{color:var(--mute)}.hr td.old{font-weight:400}.hr th small{display:block;min-height:1.4em;font-size:11px;line-height:1.4}.hr th.cur{color:var(--ink);font-weight:700}
+.hr .old,.hr .old .ic{color:var(--mute)}.hr td.old{font-weight:400}.hr th small{display:block;min-height:1.4em;font-size:11px;line-height:1.4}.hr td small{display:block;font-size:11px;font-weight:400;line-height:1.35}.hr th.cur{color:var(--ink);font-weight:700}
 .fl{font-size:13px;margin-top:8px;word-break:keep-all;overflow-wrap:anywhere}
 .lg,.ob{font-size:12px;color:var(--mute);margin-top:6px}
 .ad{margin:12px 0 0;padding:0;list-style:none;font-size:15px}.ad li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;padding:3px 0;align-items:baseline}.ad b{font-size:13px;font-weight:400;color:var(--mute)}
@@ -84,7 +84,7 @@ main>details{border-top:1px solid var(--line)}main>details[open]{padding-bottom:
 .now .tm{font-size:13px;color:var(--mute);white-space:nowrap}.now .tm.old{white-space:normal;max-width:9em;text-align:right;color:var(--y);font-weight:700}
 .now p{font-size:13px;color:var(--mute);margin-top:8px}.now ul{list-style:none;margin:8px 0 0;padding:0}
 .now li{display:grid;grid-template-columns:auto 106px minmax(0,1fr);gap:3px 10px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
-.now li .nn{grid-column:1/-1}.now li .k{font-size:13px}.now li .v{font-size:14px;margin:0;white-space:nowrap}.now li .s{font-size:12px;margin:0}
+.now li .nn{grid-column:1/-1}.now li .k{font-size:13px}.now li .v{font-size:14px;margin:0;white-space:nowrap}.now li .wd{white-space:normal;word-break:keep-all}.now li .s{font-size:12px;margin:0}
 .now .r0{color:var(--g)}.now .r1,.now .r2{color:var(--y)}.now .r3{color:var(--r)}.now .rn{color:var(--mute)}
 /* 其他路線、說明 */
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{font-size:15px;font-weight:700;background:var(--soft);border-radius:8px;padding:0 14px;min-height:44px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -147,8 +147,8 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <li><b>今天正在下雨：</b>雨量站正在下，或模式推估 1 小時內會下，降雨機率當成 80%；雨剛停或可能下，當成 50%（預報本來就更高時照預報），也不只算最穩的那段。</li>
 <li><b>降雨機率查不到</b>（一週預報第四天起）：只看出門時段（騎車 7–17 時、爬山 7–16 時）模式估的雨量，晚上和半夜的雨不扣。2 mm 以上「可能下雨」自行車扣 50、爬山扣 35；0.3–2 mm「可能有短暫雨」扣 35／20；幾乎沒雨但氣象署寫有雨（多半下在晚上）「可能有零星雨」扣 25／10–15；都沒雨扣 15／5（預報有「晴」扣 5／0）。抓不到模式雨量才照氣象署的字扣。這種天最高只給 84 分。</li>
 <li><b>路面濕（自行車）：</b>前一晚降雨機率 ≥ 50%、前一晚模式雨量 1 mm 以上，或今天雨量站 3 小時內有雨（推估路面還濕），扣 15；白天乾（降雨 ≤20%，而且模式估白天幾乎沒雨）就是「早上路濕、10 點後會乾」，扣 8，當天過了 10 點就不扣。</li>
-<li><b>風：</b>看氣象署白天平均風和 Open-Meteo 陣風（一陣一陣最大的風），只扣較重的一個。看陣風時速，騎車：29–38 公里「風有點大」扣 5，39–49「風大」扣 20，50–61「風很大」扣 40，62–74「強風」扣 60，75 以上「危險強風」扣 90；28 以下不扣，寫「風小」或「有點風」。爬山：50–61 扣 15，62–74 扣 40，75–88 扣 60，89 以上扣 90。看平均風時速，騎車：12 公里起扣 5、20 起扣 15、29 起扣 40、39 起扣 60、50 起扣 90；爬山：29 起扣 15、39 起扣 40、50 起扣 60、62 起扣 90。模式陣風比氣象署預報的風大很多（像氣象署說風小、模式說風大），陣風只扣一半；今天有附近測站實測時改跟實測比，大一截才扣一半。對帳發現那裡最近 7 天的陣風常常估得太小，兩種都照扣；今天實測陣風比模式大就用實測。只照最穩那段算的日子，陣風也只看那段。</li>
-<li><b>強風特報：</b>氣象署今天對臺北市發布陸上強風特報，代表陣風可能到時速 62 公里以上：自行車和七星山、大屯山、面天山，今天的風扣 40；風原本已經扣的不重複扣。昨天的特報不算。</li>
+<li><b>風：</b>看氣象署白天平均風和 Open-Meteo 陣風（一陣一陣最大的風），只扣較重的一個。看陣風時速，騎車：29–38 公里「風有點大（5級）」扣 5，39–49「風大（6級）」扣 20，50–61「風很大（7級）」扣 40，62–74「強風（8級）」扣 60，75 以上「危險強風（9級以上）」扣 90；28 以下不扣，寫「有點風（4級）」或「風小（3級以下）」。爬山：7級扣 15，8級扣 40，9級（75–88 公里）扣 60，10級（89 公里）以上扣 90。看平均風，騎車：3級（時速 12 公里起）扣 5、4級（20 起）扣 15、5級（29 起）扣 40、6級（39 起）扣 60、7級（50 起）以上扣 90；爬山：5級扣 15、6級扣 40、7級扣 60、8級（62 起）以上扣 90。平均風比陣風小很多，所以平均 4級就寫「風大」，括號會寫「平均4級」。模式陣風比氣象署預報的風大很多（像氣象署說風小、模式說風大），陣風只扣一半；今天有附近測站實測時改跟實測比，大一截才扣一半。對帳發現那裡最近 7 天的陣風常常估得太小，兩種都照扣；今天實測陣風比模式大就用實測。只照最穩那段算的日子，陣風也只看那段。</li>
+<li><b>強風特報：</b>氣象署今天對臺北市發布陸上強風特報，代表陣風可能到 8級（時速 62 公里以上）：自行車和七星山、大屯山、面天山，今天的風扣 40；風原本已經扣的不重複扣。昨天的特報不算。</li>
 <li><b>雨量：</b>白天模式雨量 10 mm 以上，自行車再扣 15、爬山扣 10。</li>
 <li><b>步道濕（爬山）：</b>今天雨量站 3 小時內有雨（推估步道還濕），扣 20；有岩壁的（金面山、南港山・拇指山、平溪・孝子山）扣 30。前一天白天降雨 ≥ 70% 或前一晚有雨，隔天扣 15（當天乾就扣 8），有岩壁的再多扣 10；當天乾的話，過了中午就都不扣。</li>
 <li><b>山的高度：</b>每高 100 公尺約冷 0.6°C，用步道平均高度換算：七星山、大屯山、面天山比陽明山遊客中心預報低 3°C，二格山比文山區低 3°C，大崙頭山低 2°C，南港山低 1°C。新加的山還沒有自己的雨量站資料或鏡頭時，先借附近的站。</li>
@@ -162,7 +162,7 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <li><b>最上面的結論：</b>平日看這個週末（碰到連假就看整段）：哪天去、去哪、另一天為什麼不行（70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去）；週六看當天和週日；週六傍晚起只看週日；週日傍晚起看下個週末。從週一起每天記下看到的週末分數，幾天內上下超過 15 分，點那格會提醒跳動大、前一天再看。</li>
 <li><b>回頭對答案：</b>拿 2026/10/24–12/22 前一天的模式雨量，對竹子湖、鞍部、臺北、天母 4 站白天實測（合計 1 mm 以上算下雨），共 240 次：會不會下雨猜對 86%，全猜不會下是 78%。說不會下 164 次，有 6 次還是下了；說會下 76 次，有 28 次沒下。提前三天差一些：說不會下 174 次，有 18 次還是下了；說會下 66 次，有 30 次沒下。陣風在臺北、天母差不多準，竹子湖、鞍部常常估得大一點。這裡只比模式雨量和陣風，沒比氣象署降雨機率，也沒比分數。</li>
 <li id="tuneLi"></li>
-<li><b>出門小幫手（不算分）：</b>點那一格會看到，50 分以上才有風向、幾點出門、最晚出發和展望。幾點出門：把來回時間當一整段，每半小時試一次，挑雨和陣風扣最少的時間；上面寫了最穩時段就在那段裡挑。預報 3 小時一格，差不多好的會給一段時間；沒算霧。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，平均時速 11 公里以下算風小；時段表的「去程」列寫逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風平均時速 20 公里以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。來回時間可以在那格按「−」「＋」照自己速度調，只存在這台手機，只影響幾點出門和最晚出發，不影響分數。展望：七星山、大屯山、面天山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
+<li><b>出門小幫手（不算分）：</b>點那一格會看到，50 分以上才有風向、幾點出門、最晚出發和展望。幾點出門：把來回時間當一整段，每半小時試一次，挑雨和陣風扣最少的時間；上面寫了最穩時段就在那段裡挑。預報 3 小時一格，差不多好的會給一段時間；沒算霧。騎車的風向看 Open-Meteo 白天平均風：士林→關渡去程算往西北西、士林→內湖去程算往東南東，風從前面來就是逆風，平均 2級（時速 11 公里）以下算風小；時段表的「去程」列寫逆風還是順風，可以挑風向好的時候出發。最晚出發＝日落減來回約 2 小時，回程逆風平均 4級（時速 20 公里）以上多算半小時。爬山最晚上山＝日落減來回時間再留半小時：七星山、面天山、南港山、大崙頭山、二格山約 3 小時，大屯山、天母古道 2.5，金面山 2，紗帽山、劍潭山、軍艦岩 1.5，象山 1。來回時間可以在那格按「−」「＋」照自己速度調，只存在這台手機，只影響幾點出門和最晚出發，不影響分數。展望：七星山、大屯山、面天山先看 900 百帕濕度估山頂在不在雲裡，其他看氣象署天氣晴、多雲、陰；不含空汙。</li>
 <li><b>空氣和紫外線（不算分）：</b>在「為什麼是幾分」裡。空氣取 7–17 時最差的 AQI，超過 100 才提醒；紫外線取當天最高，6 以上才提醒。都是 Open-Meteo 模式推估，整個台北用同一個數字，不是測站實測；空氣只估得到前 4 天左右。</li>
 <li><b>河濱封閉：</b>大雨或颱風時河濱常會管制，這頁查不到封閉狀態，下雨天出門前先看臺北市水利處公告。</li>
 </ul>
