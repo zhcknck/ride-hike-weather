@@ -840,10 +840,16 @@ const nwr = '<span class="nw">$&</span>'; // 數字和單位不拆行
 const nws = L => L.filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
 // 每天一條：日期、天氣、主因、分數
 const dayHtml = (P, D, today) => asDay(P, D, () => dayHtml0(P, D, today)), detailHtml = (P, D, ...a) => asDay(P, D, () => detailHtml0(P, D, ...a));
+// 天氣寫「短暫雨」分數卻很高：雨多半在別的時段。不講清楚就像自己打架（週日「多雲短暫雨」100 分）
+function dryHint(P, D, r, cs){
+  if (!/雨/.test(wxOf(r.d)) || r.lv > 1 || r.d.pop == null || cs.some(c => /雨/.test(c))) return "";
+  const st = r.d.backup ? null : steady(P, D, mode), q = st && st.txt && st.p < r.d.pop ? st : null, p = q ? q.p : r.d.pop;
+  return p < 30 ? `${q ? `${q.a}–${q.z} 時` : "白天"}降雨 ${p}%` : "";
+}
 function dayHtml0(P, D, today){
   const r = score(P, D, mode), late = r && tooLate(P, D, mode), on = sel.d === D && open, g = r && rangeOf(D, r);
   return `<button type="button" class="row${late ? " late" : ""}" data-d="${D}" aria-expanded="${on}"><span class="dn"><b>${wdn(D)}</b><span>${md(D)}</span>${D === today ? "<i>今天</i>" : D === addDay(today, 1) ? "<i>明天</i>" : ""}${OFFDAY[D] ? '<i class="off">放假</i>' : ""}</span>`
-    + (r ? `<span class="wx"><b>${esc(wxOf(r.d))}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws(causes(r, 2)) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
+    + (r ? `<span class="wx"><b>${esc(wxOf(r.d))}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws([...causes(r, 2), late ? "" : dryHint(P, D, r, causes(r, 2))]) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
       : `<span class="wx"><span>這天的預報查不到</span></span><span class="pt na"><b>–</b></span>`) + "</button>";
 }
 function tableHtml(list, cols){

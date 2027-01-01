@@ -125,6 +125,8 @@ const run=async(m,T)=>{const p=await b.newPage({serviceWorkers:"block",viewport:
   if(/備用資料/.test(L.wx+o.v))add("看不懂的字",wl);if(L.n!==1||L.d!==di||L.rt!==pi||!L.under)add("點了沒展開在那天下面",wl+JSON.stringify(L));if(L.s!==o.cell||o.sc!==L.lb+L.s&&o.sc!==L.lb+" "+L.s||L.cls.match(/l\d/)?.[0]!==o.cls.match(/\bl\d/)?.[0])add("每天一條和表格、細節不同",wl+o.cell+o.sc);
   if(/來不及/.test(L.lb+L.wx)!==/來不及/.test(o.v))add("來不及只講一邊",wl);if(/風大|風很大|強風/.test(L.wx)&&/風不大/.test(o.ad["風向"]||""))add("每天一條說風大、細節說不大",wl);if(/沒什麼問題/.test(L.wx)&&(L.s!=="100"&&+L.s<96||/最高只給/.test(o.why)))add("沒問題卻被扣分",wl);
   for(const c of L.wx.split(/[・\s]/).filter(x=>/會下雨|別去|結冰|起霧/.test(x)))if(/\bl[34]\b/.test(o.cls)&&!o.v.includes(c))add("主因兩邊不同",wl+c);
+  // 天氣寫有雨、分數卻是綠的：那條要講哪段沒雨，不能寫「沒什麼問題」就算了（2027-01-01）
+  if(/\bl[01]\b/.test(o.cls)&&!/late/.test(o.cls)&&/^\S*雨/.test(L.wx)&&!/雨/.test(L.wx.split(/° |溫度查不到 /).pop())&&!/還不確定|降雨機率/.test(L.wx))add("寫短暫雨卻高分沒解釋",wl);
   // 過了的時段要留著（2027-01-01 使用者：時間過了也要看得到）：今天從天亮到天黑一格都不能少，過了的標已過、眼前的標現在
   if(di===td0){const S=o.day.map(x=>x[0].split("\n")[0].split("–").map(Number)),miss=!S.length||S[0][0]>6||S.at(-1)[1]<18||S.some((x,i)=>i&&x[0]!==S[i-1][1]);if(miss)add("今天的時段沒有留著",wl+JSON.stringify(o.day));
    o.day.forEach((x,i)=>{const t=S[i][1]<=now?"已過":S[i][0]<=now?"現在":"";if((x[0].split("\n")[1]||"")!==t||/\bold\b/.test(x[1])!==(t==="已過"))add("已過、現在標錯",wl+x);if(!x[2]||x[2]==="–")add("過了的時段沒天氣",wl+JSON.stringify(o.day))})}
