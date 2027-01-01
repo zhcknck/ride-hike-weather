@@ -28,7 +28,7 @@ html{overflow-anchor:none}main{max-width:560px;margin:0 auto;padding:22px 16px 5
 p{margin:0}button{font:inherit;color:inherit;border:0;cursor:pointer}[hidden]{display:none!important}
 summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .nw{white-space:nowrap}.k{font-size:14px;color:var(--mute)}
-.l0{color:var(--p0)}.l1{color:var(--p1)}.l2{color:var(--p2)}.l3{color:var(--p3)}.l4{color:var(--p4)}.na,.late{color:var(--mute)}
+.l0{color:var(--p0)}.l1{color:var(--p1)}.l2{color:var(--p2)}.l3{color:var(--p3)}.l4{color:var(--p4)}.na,.pt.late,.c.late,.key .late{color:var(--mute)}
 /* 結論 */
 .vd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:baseline;margin-top:6px;font-size:21px;font-weight:800;line-height:1.35}
 .vd b{font-size:14px;font-weight:500;color:var(--mute)}.hy{font-size:14px;color:var(--mute);margin-top:6px}
@@ -40,7 +40,7 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 .wk{margin-top:18px;scroll-margin-top:8px}.wk h2,.tbl h2{font-size:17px;font-weight:800;line-height:1.35;margin:18px 0 10px}.wk h2 small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
 .routes div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.routes button{min-height:44px;padding:0 15px;border-radius:22px;background:var(--card);font-size:15px;font-weight:700}.routes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:13px 16px;margin-top:10px;scroll-margin-top:8px}
-.row[aria-expanded=true]{border-radius:16px 16px 0 0}.row.late .dn,.row.late .wx{opacity:.75}
+.row[aria-expanded=true]{border-radius:16px 16px 0 0}
 .row .dn b,.row .dn span,.row .dn i,.row .wx>*,.row .pt>*{display:block}.row i{font-style:normal}
 .row .dn b{font-size:18px;font-weight:800;line-height:1.35}.row .dn span,.row .wx>span{font-size:13px;color:var(--mute);line-height:1.5}.row .dn i{font-size:12px;font-weight:700;color:var(--g)}.row .dn .off{color:var(--ink)}
 .row .wx{word-break:keep-all;overflow-wrap:anywhere}.row .wx b{font-size:16px;font-weight:700;line-height:1.4}
@@ -52,6 +52,7 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 .tbl thead b{width:fit-content;margin:0 auto 2px;border-bottom:3px solid transparent}.tbl thead .we b{border-color:var(--ink)}
 .tbl tbody th{text-align:left;font-size:15px;font-weight:700;line-height:1.25;padding:0 4px 0 0}.tbl tbody .gh{width:auto;font-size:13px;font-weight:400;color:var(--mute);padding:8px 0 2px}
 .c{display:block;width:100%;height:44px;padding:0;border-radius:8px;background:var(--card);font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.tbl thead b{white-space:nowrap}.n8 thead b{font-size:12px}.n8 .c{font-size:14px}
 .c[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);position:relative;z-index:1}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--mute)}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:currentColor}
 /* 展開的那天：日期、分數、天氣上面那條已經有，不再印一次（留在頁面裡給檢查程式對） */
@@ -61,7 +62,9 @@ summary,button{-webkit-tap-highlight-color:transparent}button:focus:not(:focus-v
 .hr th,.hr td{padding:6px 0;text-align:center;font-weight:700;white-space:nowrap}.hr th:first-child{width:3em;text-align:left;font-size:13px;font-weight:400;color:var(--mute)}.hr thead th{font-size:13px;font-weight:400;color:var(--mute)}
 .ic{width:28px;height:28px;display:block;margin:0 auto}.ic.sun{color:var(--sun)}.ic.pc,.ic.cl{color:var(--cloud)}.ic.rn{color:var(--acc)}
 .hr .r{color:var(--acc)}.hr .w{color:var(--y)}.hr .x{color:var(--r)}.hr .cur{background:var(--btn)}
-.lg{font-size:12px;color:var(--mute);margin-top:6px}
+/* 今天過了的時段：灰字但看得清楚，不用半透明 */
+.hr .old,.hr .old .ic{color:var(--mute)}.hr td.old{font-weight:400}.hr th small{display:block;min-height:1.4em;font-size:11px;line-height:1.4}.hr th.cur{color:var(--ink);font-weight:700}
+.lg,.ob{font-size:12px;color:var(--mute);margin-top:6px}
 .ad{margin:12px 0 0;padding:0;list-style:none;font-size:15px}.ad li{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:8px;padding:3px 0;align-items:baseline}.ad b{font-size:13px;font-weight:400;color:var(--mute)}
 .ad .gd{color:var(--g)}.ad .wn{color:var(--y)}.ad .bd{color:var(--r)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tags span{font-size:13px;background:var(--btn);border-radius:6px;padding:4px 10px}
@@ -71,7 +74,7 @@ summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:50px;
 summary::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 4px auto;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg)}
 details[open]>summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
 main>details{border-top:1px solid var(--line)}main>details[open]{padding-bottom:14px}.how{margin-top:8px}.how summary{font-weight:400;color:var(--mute)}
-.why{margin:0;padding:0;list-style:none;font-size:14px}.why li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:var(--mute)}.why b{color:var(--ink);white-space:nowrap}.why .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--ink);font-weight:700}
+.why{margin:0;padding:0;list-style:none;font-size:14px}.why li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:var(--mute)}.why b{flex:none;color:var(--ink);white-space:nowrap}.why .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--ink);font-weight:700}
 .sub{font-size:13px;color:var(--mute);padding:8px 0 12px}
 /* 現在雨況 */
 #head+.now{margin-top:14px;border-bottom:1px solid var(--line)}
@@ -151,8 +154,8 @@ a{color:var(--acc)}.cams a{display:flex;align-items:center;min-height:44px;font-
 <li><b>起霧（爬山和陽明山上山）：</b>今天測站能見度 1 公里以下、天氣寫「霧」，爬山扣 25、騎車上山扣 30；預報寫霧，或模式估七星山頂在雲裡（白天過半時段，只用在七星山、大屯山、面天山和陽明山上山），扣 15；模式說在雲裡、但今天附近測站實測沒霧，只扣 8。新北的山（孝子山、草嶺古道、烏來）沒有算霧。</li>
 <li><b>下坡失溫（陽明山上山）：</b>陽明山白天體感最低 ≤ 6°C 扣 40，≤ 10°C 扣 15。</li>
 <li><b>山上冷（爬山）：</b>換算後山上最低氣溫 ≤ 1°C 而且有雨或路濕，或預報寫霜、冰、霰、雪（不看氣溫），寫「可能結冰」扣 45。只是體感低（風寒）：白天體感高低平均 ≤ 12°C 扣 10，再冷也只扣 10，50 分以上的那天點開會寫要帶什麼，穿夠就能去。</li>
-<li><b>最穩時段：</b>前三天有逐三小時預報，挑白天降雨機率最低、風和陣風都不大的連續時段（整天風都大，就只看降雨）；天黑和已經過去的時段不列、不算。</li>
-<li><b>每天一條：</b>上面選路線，下面一天一條，點一條就展開那天的細節；最下面的表把全部路線放一起比，點哪一格就跳到那天那條。從今天列六天（週一列七天，才看得到週日；碰到連假就列到連假最後一天），日落前一個半小時後改從明天開始。騎車列兩條主路線；爬山列第一天和週末（或連假）每天最好的山，再加七星山、大屯山。剛打開先列第一天最好的那條。氣象署有特報會寫在最上面的結論下面。</li>
+<li><b>最穩時段：</b>前三天有逐三小時預報，挑白天降雨機率最低、風和陣風都不大的連續時段（整天風都大，就只看降雨）；天黑的時段不列；今天已經過去的時段會標「已過」留著看，寫的是那時的預報，不算分，真的量到多少雨寫在下面。</li>
+<li><b>每天一條：</b>上面選路線，下面一天一條，點一條就展開那天的細節；最下面的表把全部路線放一起比，點哪一格就跳到那天那條。從今天列六天（週一列七天，才看得到週日；碰到連假就列到連假最後一天），日落前一個半小時起，結論改看明天，今天那條留到半夜，分數停在日落前那一刻。騎車列兩條主路線；爬山列第一天和週末（或連假）每天最好的山，再加七星山、大屯山。剛打開先列第一天最好的那條。氣象署有特報會寫在最上面的結論下面。</li>
 <li><b>還早：</b>幾天後的預報常會變，分數下面會寫「可能 X–Y」：提前 3 天約 ±10 分、4 天以上 ±15 分；第 3 天以後再比較 ECMWF、GFS、JMA 三個模式的白天雨量（沒雨 &lt;0.5、小雨 &lt;3、有雨 ≥3 mm），差一級再 +5、差兩級（預報不穩）再 +10，最多 ±20。分數本身照最可能的情況算，不因為不確定而扣分。</li>
 <li><b>對帳：</b>每天記下當天預測和雨量站、測站陣風實測，「資料來源・猜得準不準」顯示最近 7 天猜對幾次；每天也記下接下來週六日的預報，週末過後對上實測，看週間看到的週末分數準不準。某地方的模式陣風最近 7 天平均多估 1.5 級以上，那裡的陣風也只扣一半。</li>
 <li><b>最上面的結論：</b>平日看這個週末（碰到連假就看整段）：哪天去、去哪、另一天為什麼不行（70 分以上可以去、50–69 勉強、20–49 不建議、19 以下別去）；週六看當天和週日；週六傍晚起只看週日；週日傍晚起看下個週末。從週一起每天記下看到的週末分數，幾天內上下超過 15 分，點那格會提醒跳動大、前一天再看。</li>

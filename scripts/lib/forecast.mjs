@@ -77,3 +77,15 @@ export function lastNight(old, today){
   if (i >= 0) for (const [k, g] of Object.entries(G)) if (g.p && g.p[i] != null && g.p[i + 1] != null) om[k] = Math.round((g.p[i] + g.p[i + 1]) * 10) / 10;
   return {day, p, om};
 }
+// 新預報只從發布後開始，今天早上的時段就不見了：換版前把舊檔裡今天的格子留下來，頁面才看得到整個今天（只給人看，不算分）。
+// {day, P: {地點: {時段起點: [天氣, 降雨機率]}}}；同一格以後來那版為準
+export function keepEarly(old, today){
+  const keep = old.early && old.early.day === today ? old.early.P : {}, P = {...keep};
+  for (const [id, v] of Object.entries(old.P || {})) { const h = v && v.h; if (!h) continue;
+    const c = k => String(h[k] || "").trim().split(/\s+/).slice(1), ds = [...String(h["日期"]).matchAll(/(\d+)\/(\d+)/g)].findIndex(m => +m[1] === +today.slice(5, 7) && +m[2] === +today.slice(8)), h0 = parseInt(c("時間")[0]);
+    if (ds < 0 || !(h0 >= 0)) continue;
+    const X = c("天氣狀況"), R = c("降雨機率"), o = {...keep[id]}, base = Math.floor(h0 / 3) * 3 - 24 * ds;
+    X.forEach((x, i) => { const H = base + 3 * i, w = x.replace(/^天氣圖示，?/, ""), p = parseInt(R[i]); if (H >= 3 && H <= 18 && w !== "-") o[H] = [w, p >= 0 ? p : null]; });
+    if (Object.keys(o).length) P[id] = o; }
+  return {day: today, P};
+}

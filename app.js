@@ -8,7 +8,9 @@ const pad = n => String(n).padStart(2, "0");
 const mx = (a, b) => a == null ? b : b == null ? a : Math.max(a, b);
 const mn = (a, b) => a == null ? b : b == null ? a : Math.min(a, b);
 // 台北時間的「現在」；測試時可設 window.__T
-const nowMs = () => (typeof window !== "undefined" && window.__T) || Date.now();
+// FZ：天黑後看「今天」時，把時鐘停在日落前一刻（見 asDay）；realMs 永遠是真的現在
+let FZ = null;
+const realMs = () => (typeof window !== "undefined" && window.__T) || Date.now(), nowMs = () => FZ ?? realMs();
 const tp = ms => { const d = new Date(ms + 8 * 3600e3); return {iso: `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`, h: d.getUTCHours() + d.getUTCMinutes() / 60}; };
 const dobj = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
 const addDay = (iso, n) => { const d = dobj(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -93,6 +95,13 @@ function sun(iso, lat, lon){
   const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
   const r = (720 - 4 * (lon + ha) - eq) / 60 + 8, s = (720 - 4 * (lon - ha) - eq) / 60 + 8;
   return [r, s];
+}
+// 今天的白天過完了。分數只看還沒過的時段，天黑後沒有時段可看，所以停在日落前那一刻算，晚上的雨也不能算到白天頭上（2027-01-01 使用者：時間過了也要看得到）
+const isDark = (P, iso) => { const t = tp(realMs()); return iso === t.iso && t.h >= sun(iso, ...P.ll)[1]; };
+function asDay(P, iso, f){
+  if (FZ != null || !isDark(P, iso)) return f();
+  const o = NOW; FZ = dobj(iso).getTime() + (sun(iso, ...P.ll)[1] - 8.02) * 36e5; NOW = null;
+  try { return f(); } finally { FZ = null; NOW = o; }
 }
 const hm = x => { const m = Math.round(x * 60); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
 
@@ -220,7 +229,7 @@ function goTime(P, iso, st, cells, r){
 // 展開裡的一小塊：騎車看逆風順風、幾點出門、最晚出發；爬山看幾點出門、最晚上山、山頂展望
 function adHtml(P, iso, d, words, sure, go){
   const L = [], bike = mode === "bike", t0 = tp(nowMs());
-  if (iso === t0.iso && t0.h >= sun(iso, ...P.ll)[1]) return "";
+  if (isDark(P, iso)) return "";
   // 今天來不及了就不教怎麼騎，只留「已過最晚出發時間」
   if (bike && !tooLate(P, iso, mode)) { const hw = headwind(P, iso), g = d.gust == null ? 0 : bft(d.gust), wn = iso === t0.iso && warnToday() && /強風/.test(DATA.warn);
     // 平均風小、陣風大時不能寫「風不大」，下面還有「風大握穩把手」
@@ -744,7 +753,8 @@ const OFFDAY = {"2026-12-25": "行憲紀念日", "2027-01-01": "元旦", "2027-0
 // 列六天；週一開始就列七天，結論講到的週日才點得到；連假有預報的日子也都要列到
 const colN = base => { const h = holOf(base); return Math.max(dow(base) === 1 ? 7 : 6, h ? daysBetween(base, h.z) + 1 : 0); }, WD1 = iso => wdn(iso).slice(-1), dow = iso => dobj(iso).getUTCDay(), isWkd = iso => [6, 0].includes(dow(iso));
 // 過了最晚出發時間：分數照舊（天氣沒變差），但不能再亮綠色寫「很適合」，也不推薦
-const tooLate = (P, D, m) => { const g = lastGo(P, D, m); return !!(g && g.late); };
+// 沒有來回時間的路線：日落前一個半小時起就算來不及，和最上面改看明天的時間一樣
+const tooLate = (P, D, m) => { const g = lastGo(P, D, m), t = tp(realMs()); return g ? g.late : D === t.iso && t.h >= sun(D, ...P.ll)[1] - 1.5; };
 const topOf = (m, list, D) => { let b = null; list.forEach(P => { const r = score(P, D, m), late = r && tooLate(P, D, m); if (r && (!b || (b.late && !late) || (b.late === late && r.s > b.r.s))) b = {P, r, D, late}; }); return b; };
 const mainOf = m => PLACES[m].filter(p => !p.other);
 // 平日放假接著週末、連續 3 天以上才算連假；單獨放一天的不算
@@ -806,7 +816,7 @@ function headHtml(cols){
   if (!cols.length) return `<p class="k">預報過期了</p>`;
   const t0 = tp(nowMs()).iso, D2 = goalDays(cols), H = holOf(cols[0]), rest = H ? H.L.filter(D => D >= cols[0]) : [], hol = rest.length > 1 && rest.some(D => !isWkd(D)), end = D2[D2.length - 1], w = Math.max(0, ...D2.flatMap(D => ["bike", "hike"].map(m => { const b = topOf(m, mainOf(m), D), g = b && rangeOf(D, b.r); return g ? g.w : 0; })));
   const lab = hol ? `${H.name}連假 ${md(rest[0])}–${md(H.z)}` : D2.length === 1 ? `${D2[0] === t0 ? "今天" : "明天"} ${wdn(D2[0])} ${md(D2[0])}` : `${isWkd(t0) && D2[0] > addDay(t0, 1) ? "下個" : "這個"}週末 ${md(D2[0])}–${md(D2[1])}`;
-  return `<p class="k">${lab}</p>${["bike", "hike"].map(m => `<p class="vd"><b>${m === "bike" ? "騎車" : "爬山"}</b><span>${esc((hol ? longVerdict : verdict)(m, D2))}</span></p>`).join("")}${hol && cols.includes(end) && end < H.z ? `<p class="hy">${md(addDay(end, 1))} ${addDay(end, 1) === H.z ? "" : "以後"}還沒有預報</p>` : ""}${w ? `<p class="hy">還早，分數可能上下 ${w} 分，${again(cols)}再看會比較準</p>` : ""}`;
+  return `<p class="k">${lab}</p>${["bike", "hike"].map(m => `<p class="vd"><b>${m === "bike" ? "騎車" : "爬山"}</b><span>${esc((hol ? longVerdict : verdict)(m, D2)).replace(/\d+ (小時內|天)/g, nwr)}</span></p>`).join("")}${hol && cols.includes(end) && end < H.z ? `<p class="hy">${md(addDay(end, 1))} ${addDay(end, 1) === H.z ? "" : "以後"}還沒有預報</p>` : ""}${w ? `<p class="hy">還早，分數可能上下 ${w} 分，${again(cols)}再看會比較準</p>` : ""}`;
 }
 // 表格列：騎車主路線；爬山只列第一天和週末各自最好的山＋七星山、大屯山。自己從「其他路線」點的那條排在最後
 const HOME = {bike: "gd", hike: "qx"};
@@ -826,20 +836,22 @@ const tmpOf = (P, d) => d.min == null && d.max == null ? "溫度查不到" : `${
 // 氣象署沒有這天的天氣時老實講；雨由主因和時段表說，這裡再估一次會和它們對不上
 // wxT：起點區有雨就寫起點區的，不然會「多雲」又「會下雨」；只給人看，算分照 wx
 const wxOf = d => !d.wx || d.wx === "備用資料" ? "沒有天氣預報" : d.wxT || d.wx;
+const nwr = '<span class="nw">$&</span>'; // 數字和單位不拆行
 const nws = L => L.filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・");
 // 每天一條：日期、天氣、主因、分數
-function dayHtml(P, D, today){
+const dayHtml = (P, D, today) => asDay(P, D, () => dayHtml0(P, D, today)), detailHtml = (P, D, ...a) => asDay(P, D, () => detailHtml0(P, D, ...a));
+function dayHtml0(P, D, today){
   const r = score(P, D, mode), late = r && tooLate(P, D, mode), on = sel.d === D && open, g = r && rangeOf(D, r);
   return `<button type="button" class="row${late ? " late" : ""}" data-d="${D}" aria-expanded="${on}"><span class="dn"><b>${wdn(D)}</b><span>${md(D)}</span>${D === today ? "<i>今天</i>" : D === addDay(today, 1) ? "<i>明天</i>" : ""}${OFFDAY[D] ? '<i class="off">放假</i>' : ""}</span>`
-    + (r ? `<span class="wx"><b>${esc(wxOf(r.d))}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws([late && "今天來不及了", ...(late && r.lv <= 2 ? [] : causes(r, 2))]) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
+    + (r ? `<span class="wx"><b>${esc(wxOf(r.d))}</b><span>${nws(tmpOf(P, r.d).split("・"))}</span><span>${nws(causes(r, 2)) || pending(r) || "沒什麼問題"}</span></span><span class="pt l${late ? "4 late" : r.lv}"><b>${r.s}</b><span>${late ? "來不及" : LB2[r.lv]}</span>${g ? `<i>可能 ${g.lo}–${g.hi}</i>` : ""}</span>`
       : `<span class="wx"><span>這天的預報查不到</span></span><span class="pt na"><b>–</b></span>`) + "</button>";
 }
-function tableHtml(cols){
-  const t0 = tp(nowMs()).iso, cell = (m, P, D) => { const r = score(P, D, m), late = r && tooLate(P, D, m), on = sel.m === m && sel.p === P.id && sel.d === D;
+function tableHtml(list, cols){
+  const t0 = tp(nowMs()).iso, cell = (m, P, D) => { const r = asDay(P, D, () => score(P, D, m)), late = r && tooLate(P, D, m), on = sel.m === m && sel.p === P.id && sel.d === D;
     return `<td><button type="button" class="c ${late ? "l4 late" : r ? "l" + r.lv : "na"}" data-m="${m}" data-p="${P.id}" data-d="${D}" aria-pressed="${on}" aria-label="${esc(`${shortN(P)} ${wdn(D)} ${OFFDAY[D] ? "放假 " : ""}${r ? `${r.s} 分 ${late ? "今天來不及" : LB2[r.lv]}` : "查不到"}`)}">${r ? r.s : "–"}</button></td>`; };
-  return `<h2>全部路線一起比</h2><table><thead><tr><td></td>${cols.map(D => `<th scope="col"${isWkd(D) || OFFDAY[D] ? ' class="we"' : ""}><b>${D === t0 ? "今天" : WD1(D)}</b>${+D.slice(8)}</th>`).join("")}</tr></thead>`
-    + ["bike", "hike"].map(m => `<tbody><tr><th class="gh" colspan="${cols.length + 1}" scope="rowgroup">${m === "bike" ? "騎車" : "爬山"}</th></tr>${rowsOf(m, cols).map(P => `<tr><th scope="row">${esc(shortN(P))}</th>${cols.map(D => cell(m, P, D)).join("")}</tr>`).join("")}</tbody>`).join("")
-    + `</table><p class="key"><span><i class="l0"></i>很適合</span><span><i class="l1"></i>可以去</span><span><i class="l2"></i>勉強</span><span><i class="l3"></i>不建議</span><span><i class="l4"></i>別去</span>${cols[0] === t0 && ["bike", "hike"].some(m => rowsOf(m, cols).some(P => tooLate(P, t0, m))) ? `<span><i class="late"></i>今天來不及</span>` : ""}</p>`;
+  return `<h2>全部路線一起比</h2><table${list.length > 7 ? ' class="n8"' : ""}><thead><tr><td></td>${list.map(D => `<th scope="col"${isWkd(D) || OFFDAY[D] ? ' class="we"' : ""}><b>${D === t0 ? "今天" : WD1(D)}</b>${+D.slice(8)}</th>`).join("")}</tr></thead>`
+    + ["bike", "hike"].map(m => `<tbody><tr><th class="gh" colspan="${list.length + 1}" scope="rowgroup">${m === "bike" ? "騎車" : "爬山"}</th></tr>${rowsOf(m, cols).map(P => `<tr><th scope="row">${esc(shortN(P))}</th>${list.map(D => cell(m, P, D)).join("")}</tr>`).join("")}</tbody>`).join("")
+    + `</table><p class="key"><span><i class="l0"></i>很適合</span><span><i class="l1"></i>可以去</span><span><i class="l2"></i>勉強</span><span><i class="l3"></i>不建議</span><span><i class="l4"></i>別去</span>${list[0] === t0 && ["bike", "hike"].some(m => rowsOf(m, cols).some(P => tooLate(P, t0, m))) ? `<span><i class="late"></i>今天來不及</span>` : ""}</p>`;
 }
 // 天氣小圖示：晴、晴時多雲、多雲／陰、雨
 // 圖案一定配字：光看小圖，晴、多雲、陰分不出來
@@ -855,7 +867,41 @@ const wxWord = (wx, pop) => /雨|雷/.test(wx || "") || pop >= 60 ? (pop != null
 const isRain = w => /雨/.test(w) && w !== "沒雨";
 const wxCell = w => `${w === "沒雨" || w === "–" ? "" : ICO[isRain(w) ? "rn" : w === "晴" ? "sun" : w === "多雲" ? "pc" : "cl"]}${w}`;
 // 白天每 3 小時一欄；天黑和已過的不列。時段表和展望都用這份
+// 今天已經過了的時段：新預報只從發布後開始，前面的用當天早一點抓到的那份（DATA.early），再沒有才用模式的。只給人看，不算分
+function doneOf(P, iso, d, cells){
+  const t = tp(realMs()); if (iso !== t.iso) return {L: [], note: []};
+  const [sr, ss] = sun(iso, ...P.ll), E = DATA.early && DATA.early.day === iso ? DATA.early.P : {}, om = omDay(P, iso) || [], L = [], stop = cells.length ? Math.floor(cells[0].h / 3) * 3 : 24,
+    ids = [...new Set(`${P.src}${P.base ? "+" + P.base : ""}`.split("+"))], sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
+  for (let h = Math.floor(sr / 3) * 3; h < Math.min(ss, stop); h += 3) {
+    const C = d.backup ? [] : ids.map(i => { const x = ((SRC[i] && SRC[i].h && SRC[i].h[iso]) || []).find(y => y.h === h), e = E[i] && E[i][h]; return x || (e ? {wx: e[0], pop: e[1]} : null); }).filter(Boolean);
+    const m = om.find(x => x.h === h), pop = mxAll(C.map(x => x.pop));
+    L.push({h, to: h + 3, wx: C.length ? wxWord(rainy(C.map(x => x.wx)), pop) : !m || m.p == null ? "–" : m.p >= 2 ? "可能雨" : m.p >= 0.3 ? "小雨" : sky, r: pop != null ? pop + "%" : "–", wet: pop >= 30, g: m ? m.g : null, past: true, est: !C.length, none: !C.length && !m});
+  }
+  const say = (f, s) => { const x = L.filter(f); return x.length ? [`${x.length === L.length && !cells.length ? "今天" : `${x[0].h}–${x[x.length - 1].to} 時`}${s}`] : []; };
+  return {L, note: [...say(c => c.est && !c.none, "沒留到氣象署的預報，用模式估的"), ...say(c => c.none, "沒有留下資料")]};
+}
+// 今天到目前為止，雨量站真的量到多少：過了的時段寫的是預報，這一句才是實際
+function rainToday(P, iso){
+  const t = tp(realMs()); if (iso !== t.iso || !P.now || !VERIFY || !VERIFY.o) return "";
+  const V = []; for (let h = 8; h <= Math.min(18, t.h); h++) { const o = VERIFY.o[`${iso} ${pad(h)}`], f = ks => (ks || []).map(k => o && o.st && o.st[k]).filter(v => v != null), a = f(P.now), v = a.length ? a : f(P.nowAlt); if (v.length) V.push([h, Math.max(...v)]); }
+  const w = V.filter(x => x[1] > 0), a = V.length && V[0][0], z = V.length && V[V.length - 1][0];
+  if (w.length) { const q = w.map(x => x[0]); return `雨量站今天量到 ${Math.round(w.reduce((s, x) => s + x[1], 0) * 10) / 10} mm 的雨，${q.length <= 3 ? q.join("、") + " 點前後" : `在 ${q[0]}–${q[q.length - 1]} 點之間`}`; }
+  // 中間有漏記的小時就不能說整段都沒下
+  return V.length >= 2 && z - a === V.length - 1 ? `雨量站 ${a}–${z} 點都沒量到雨` : "";
+}
 function cellsOf(st, P, iso, d){
+  if (isDark(P, iso)) { const x = doneOf(P, iso, d, []);
+    // 分數裡算過的，表上看不出來就寫在下面，和白天同一套說法
+    if (d.pop >= 30 && !x.L.some(c => isRain(c.wx))) x.note.unshift(`氣象署說降雨 ${d.pop}%，但模式估白天幾乎沒雨`);
+    if (warnToday() && /強風/.test(DATA.warn) && (mode === "bike" || P.hi)) x.note.unshift("今天有強風特報，陣風可能到 8 級");
+    return {cells: [], note: x.note, done: x.L, pop: x.L.some(c => c.r !== "–")}; }
+  const C = cellsOf0(st, P, iso, d), x = doneOf(P, iso, d, C.cells), t = tp(realMs()), c = x.L.find(y => t.h >= y.h && t.h < y.to), rn = c && rainNow(P);
+  // 新預報的起點比現在晚（11 點多抓到 12 點起的）：現在這格也是補的，雨照實況寫
+  if (rn && !(/可能/.test(rn.s) && parseInt(c.r) > rn.p)) { c.r = /正在下/.test(rn.s) ? "在下" : /剛停/.test(rn.s) ? "剛停" : /可能/.test(rn.s) ? "可能下" : "會下"; c.wet = true; if (c.r !== "剛停") c.wx = c.r === "可能下" ? "可能雨" : "有雨"; }
+  if (c && d.gObs && d.gust > (c.g ?? 0)) c.g = d.gust;
+  return {...C, note: [...C.note.map(n => c ? n.replace("，但預報白天幾乎沒雨", "") : n), ...x.note], done: x.L, pop: C.pop || x.L.some(y => y.r !== "–")};
+}
+function cellsOf0(st, P, iso, d){
   const t0 = tp(nowMs()), now = iso === t0.iso, from = now ? t0.h : 0, bike = mode === "bike", note = [];
   const [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), day = x => x.h + 3 > Math.max(sr, from) && x.h < ss, sky = (String(d.wx || "").match(/晴|多雲|陰|霧/) || ["沒雨"])[0];
   const near = st ? st.b.filter(day).map(x => ({h: x.from, to: x.h + 3, wx: wxWord(x.wx, x.pop), r: x.pop != null ? x.pop + "%" : "–", wet: x.pop >= 30, g: x.g})) : [];
@@ -896,13 +942,16 @@ function cellsOf(st, P, iso, d){
   return {cells, note, pop: !!(full || part || cur && rn)};
 }
 // 一列講一件事
-function stripHtml({cells, note, pop}){
+function stripHtml({cells: C0, done, note, pop}, P, iso){
+  const bike = mode === "bike", t = tp(realMs()), now = iso === t.iso, cells = done.concat(C0).map(c => now ? {...c, h: Math.floor(c.h / 3) * 3, old: c.to <= t.h, on: t.h < c.to && t.h >= Math.floor(c.h / 3) * 3} : c), ob = rainToday(P, iso);
   if (!cells.length) return "";
-  const bike = mode === "bike";
-  const row = (t, f, cl = () => "") => `<tr><th scope="row">${t}</th>${cells.map(c => `<td class="${cl(c)}${c.now ? " cur" : ""}">${f(c)}</td>`).join("")}</tr>`;
+  if (bike) for (const c of cells) if (c.past) { const w = legWind(P, iso, c.h); c.d = w && (w === "小" ? "不明顯" : w.replace(/^去(.)$/, "$1風")); }
+  const k = c => `${c.past ? " pa" : ""}${c.old ? " old" : ""}`;
+  const row = (t, f, cl = () => "") => `<tr><th scope="row">${t}</th>${cells.map(c => `<td class="${c.old ? "" : cl(c)}${c.now || c.on ? " cur" : ""}${k(c)}">${f(c)}</td>`).join("")}</tr>`;
   const gl = c => c.g == null ? null : bft(c.g);
-  return `<table class="hr"><thead><tr><th scope="col">幾點</th>${cells.map(c => `<th scope="col"${c.now ? ' class="cur"' : ""}>${c.h}–${c.to}</th>`).join("")}</tr></thead><tbody>${row("天氣", c => wxCell(c.wx), c => /有雨|可能雨|小雨|雷雨/.test(c.wx) ? "r" : "")}${pop ? row("降雨", c => c.r || "–", c => c.wet ? "r" : "") : ""}${row("陣風", c => gl(c) == null ? "–" : gl(c) + "級", c => gl(c) >= (bike ? 8 : 9) ? "x" : gl(c) >= (bike ? 7 : 8) ? "w" : "")}${cells.some(c => /風/.test(c.d || "")) ? row("去程", c => c.d ?? "–") : ""}</tbody></table>${note.length ? `
-<p class="lg">${note.map(esc).join("・")}</p>` : ""}`;
+  return `<table class="hr"><thead><tr><th scope="col">幾點</th>${cells.map(c => `<th scope="col" class="${c.now || c.on ? "cur" : ""}${k(c)}">${c.h}–${c.to}${now ? `<small>${c.old ? "已過" : c.on ? "現在" : ""}</small>` : ""}</th>`).join("")}</tr></thead><tbody>${row("天氣", c => wxCell(c.wx), c => /有雨|可能雨|小雨|雷雨/.test(c.wx) ? "r" : "")}${pop ? row("降雨", c => c.r || "–", c => c.wet ? "r" : "") : ""}${row("陣風", c => gl(c) == null ? "–" : gl(c) + "級", c => gl(c) >= (bike ? 8 : 9) ? "x" : gl(c) >= (bike ? 7 : 8) ? "w" : "")}${cells.some(c => /風/.test(c.d || "")) ? row("去程", c => c.d ?? "–") : ""}</tbody></table>${note.length ? `
+<p class="lg">${note.map(esc).join("・")}</p>` : ""}${ob ? `
+<p class="ob">${esc(ob)}</p>` : ""}`;
 }
 // 最穩時段怎麼講：比最晚出發還晚就不能推薦（照著去會摸黑）；那段真的包含現在、眼前也沒雨，才寫「現在到」
 function bestTime(st, P, iso){
@@ -913,7 +962,7 @@ function bestTime(st, P, iso){
   return {ok: true, t: on ? `現在到 ${st.z} 時最穩` : st.txt};
 }
 // 選到的那一格：先講能不能去、幾點去，再放時段和風向；怎麼扣分的收起來
-function detailHtml(P, iso, today, cols){
+function detailHtml0(P, iso, today, cols){
   const r = score(P, iso, mode), k = `<p class="k">${iso === today ? "今天 " : iso === addDay(today, 1) ? "明天 " : ""}${md(iso)} ${wdn(iso)}</p>`;
   if (!r) return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div></div><p class="v">這天的預報查不到</p>`;
   const d = r.d, st = d.backup ? null : steady(P, iso, mode), [sr, ss] = st ? [st.sr, st.ss] : sun(iso, ...P.ll), T = tags(P, r, mode, iso), air = (airOf(iso) || {t: []}).t;
@@ -924,7 +973,7 @@ function detailHtml(P, iso, today, cols){
   const tmp = tmpOf(P, d);
   const cz = causes(r, 2).join("、"), go = bt && !bt.ok ? bt.t : bt ? `${bt.t}，降雨 ${st.p}%${st.p ? " 以下" : ""}${wg != null && !gustLow(P, iso, d, C.cells) ? `、陣風 ${bft(wg)} 級以下` : ""}` : "";
   // 過了最晚出發時間還寫「14–17 時最穩」，等於叫人摸黑
-  const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? `今天來不及了，天黑前${mode === "bike" ? "騎不回來" : "下不了山"}` : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t + (bt.ok && st.p >= 30 ? `，降雨 ${st.p}%` : "")].filter(Boolean).join("；") : `${late ? "今天來不及了；" : ""}${cz}${st && st.wet ? "，" + st.wet : ""}`;
+  const late = tooLate(P, iso, mode), vd = r.lv <= 2 && late ? [`今天來不及了，${isDark(P, iso) ? "天黑了" : `天黑前${mode === "bike" ? "騎不回來" : "下不了山"}`}`, cz].filter(Boolean).join("；") : r.lv <= 1 ? go || (cz ? `小問題：${cz}` : pending(r) ? `${pending(r)}，其他都不錯` : "整天都不錯") : r.lv === 2 ? [cz, bt && bt.t + (bt.ok && st.p >= 30 ? `，降雨 ${st.p}%` : "")].filter(Boolean).join("；") : `${late ? `今天來不及了${isDark(P, iso) ? "，天黑了" : ""}；` : ""}${cz}${st && st.wet && !isDark(P, iso) ? "，" + st.wet : ""}`;
   // 週末的分數每天記一次，跳動大就提醒
   const g = rangeOf(iso, r), jump = isWkd(iso) && iso > today && trend(iso, w => w[P.id] ? w[P.id][0] : null, r.s).tag === "在變";
   const note = [d.backup ? "氣象署資料停了，改用模式估" : d.oldFrom ? `這是 ${md(d.oldFrom)} 的預報` : "", g ? `還早，分數可能在 ${g.lo}–${g.hi}` : "", jump ? `這幾天分數跳動大，${again(cols)}再看` : ""].filter(Boolean);
@@ -933,10 +982,10 @@ function detailHtml(P, iso, today, cols){
   const share = r.lv <= 2 && !late ? [`${shortN(P)} ${md(iso)} ${wdn(iso)}${OFFDAY[iso] ? `・${OFFDAY[iso]}` : ""}${iso === today ? `（${hm(tp(nowMs()).h)} 看的）` : ""}`, `${r.s} 分，${LB2[r.lv]}`, goT && go ? (r.lv === 2 ? cz : "") : vd, [r.lv <= 1 && go && cz ? `小問題：${cz}` : "", wxOf(d), tmp].filter(Boolean).join("・"), goT ? `${goT}` : "", note.join("・"), iso === today ? warnLine() : ""].filter(Boolean).join("\n") : "";
   return `<div class="dh"><div>${k}<h2>${esc(P.name)}</h2></div><p class="sc l${late ? 4 : r.lv}"><span>${late ? "來不及" : LB2[r.lv]}</span><b>${r.s}</b></p></div>${OFFDAY[iso] ? `
 <p class="s off">${OFFDAY[iso]}${/補假$/.test(OFFDAY[iso]) ? "" : "放假"}</p>` : ""}
-<p class="v">${esc(vd)}</p>
+<p class="v">${esc(vd).replace(/陣風 \d+ 級以下|降雨 \d+%( 以下)?|\d+ 小時內/g, nwr)}</p>
 <p class="s dup">${[r.lv <= 1 && go && cz ? cz : "", wxOf(d), tmp].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>${note.length ? `
 <p class="s wn">${note.map(x => `<span class="nw">${esc(x)}</span>`).join("・")}</p>` : ""}
-${stripHtml(C)}${iso === today && r.lv <= 2 && !late ? `
+${stripHtml(C, P, iso)}${iso === today && r.lv <= 2 && !late ? `
 <p class="cams"><a href="${RADAR}" target="_blank" rel="noopener noreferrer">出門前看雨雲雷達 ↗</a></p>` : ""}
 ${r.lv <= 2 ? adHtml(P, iso, d, words, sure, goT) : ""}
 ${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)}</span>`).join("")}</p>` : ""}${share ? `
@@ -949,21 +998,26 @@ ${r.lv <= 2 && !late && T.length ? `<p class="tags">${T.map(t => `<span>${esc(t)
 <button type="button" class="rm" id="rm">把${esc(shortN(P))}從表格拿掉</button>`}`;
 }
 function render(){
-  const $ = id => document.getElementById(id), ds = days(), today = tp(nowMs()).iso, base = todayIso(ds), cols = base ? ds.filter(x => x >= base).slice(0, colN(base)) : [];
+  const $ = id => document.getElementById(id), ds = days(), today = tp(nowMs()).iso, base = todayIso(ds), cols = base ? ds.filter(x => x >= base).slice(0, colN(base)) : [],
+    // cols 是結論看的日子；傍晚起結論改看明天，但今天那條和那欄留到半夜
+    list = cols.length && cols[0] !== today && ds.includes(today) ? [today, ...cols] : cols;
   // 一打開先選第一天最好的那條；頁面開著、選到的日子過了就換成第一天，路線留著
-  if (cols.length && sel && !cols.includes(sel.d)) { sel = {...sel, d: cols[0]}; open = false; }
+  if (cols.length && sel && !list.includes(sel.d)) { sel = {...sel, d: cols[0]}; open = false; }
   if (cols.length && !sel) { const b = topOf(mode, MAIN(), cols[0]); sel = {m: mode, p: b ? b.P.id : MAIN()[0].id, d: cols[0]}; }
   const P = curP();
   $("head").innerHTML = headHtml(cols);
-  $("tbl").innerHTML = cols.length ? tableHtml(cols) : ""; $("tbl").hidden = !cols.length;
+  $("tbl").innerHTML = cols.length ? tableHtml(list, cols) : ""; $("tbl").hidden = !cols.length;
   // 細節接在選到的那天下面；先把它移出來，重畫清單時才不會一起被清掉
-  const wk = $("wk"), dt = $("dt"), list = $("list"); wk.hidden = !cols.length; wk.append(dt);
-  $("routes").innerHTML = cols.length ? routesHtml(cols) : ""; $("wkT").textContent = `${P.name}・接下來 ${cols.length} 天`;
-  list.innerHTML = cols.length ? cols.map(D => dayHtml(P, D, today)).join("") : "";
-  dt.innerHTML = cols.length ? detailHtml(P, sel.d, today, cols) : ""; dt.hidden = !cols.length || !open;
-  if (cols.length) list.querySelector(`[data-d="${sel.d}"]`).after(dt);
+  const wk = $("wk"), dt = $("dt"), box = $("list"); wk.hidden = !cols.length; wk.append(dt);
+  $("routes").innerHTML = cols.length ? routesHtml(cols) : ""; $("wkT").textContent = `${P.name}・${list.length > cols.length ? "今天和" : ""}接下來 ${cols.length} 天`;
+  box.innerHTML = cols.length ? list.map(D => dayHtml(P, D, today)).join("") : "";
+  // 同一天同一條重畫（調來回時間）時，打開看的扣分不要自己收起來
+  const key = cols.length ? `${P.id} ${sel.d}` : "", keepHow = dt.dataset.k === key && !!dt.querySelector(".how[open]");
+  dt.innerHTML = cols.length ? detailHtml(P, sel.d, today, cols) : ""; dt.hidden = !cols.length || !open; dt.dataset.k = key;
+  if (keepHow && open) dt.querySelector(".how").open = true;
+  if (cols.length) box.querySelector(`[data-d="${sel.d}"]`).after(dt);
   // 平日先看週末，現在雨況放下面；六日和放假當天要出門，雨況提到最前面
-  ((isWkd(today) || OFFDAY[today]) && cols[0] === today ? $("head") : $("info")).after($("now"));
+  ((isWkd(today) || OFFDAY[today]) && list[0] === today ? $("head") : $("info")).after($("now"));
   const age = ASOF ? (nowMs() - ASOF.ms) / 36e5 : 99, mt = $("meta"), t = ASOF ? DATA.time.replace(/\s*\(.\)\s*/, " ") : "查不到";
   mt.className = "meta" + (age > 30 ? " bad" : "");
   // 每日排程連續兩天以上沒更新：頁面最上面明顯提示
@@ -992,7 +1046,7 @@ function render(){
   const rm = $("rm"); if (rm) rm.onclick = () => { pick[mode] = HOME[mode]; sel = null; open = false; save(); render(); scrollTo(0, 0); };
   // 選到的那天捲進畫面：已經看得到就不動
   const seeRow = D => { const e = $("list").querySelector(`[data-d="${D}"]`); if (!e) return; const y = e.getBoundingClientRect(); if (y.top < 0 || y.bottom > innerHeight - 200) e.scrollIntoView({behavior: "smooth", block: "start"}); };
-  list.querySelectorAll(".row").forEach(b => b.onclick = () => { const D = b.dataset.d, y = b.getBoundingClientRect().top; open = !(open && sel.d === D); sel = {m: mode, p: P.id, d: D}; render();
+  box.querySelectorAll(".row").forEach(b => b.onclick = () => { const D = b.dataset.d, y = b.getBoundingClientRect().top; open = !(open && sel.d === D); sel = {m: mode, p: P.id, d: D}; render();
     const e = $("list").querySelector(`[data-d="${D}"]`); if (!e) return; e.focus({preventScroll: true}); scrollBy(0, e.getBoundingClientRect().top - y); if (open) seeRow(D); });
   $("routes").querySelectorAll("button").forEach(b => b.onclick = () => { const {m, p} = b.dataset; mode = m; sel = {m, p, d: sel.d}; save(); render(); const e = $("routes").querySelector(`[data-m="${m}"][data-p="${p}"]`); if (e) e.focus({preventScroll: true}); });
   // 從表格點：上面換成那條路線，展開那天並捲過去

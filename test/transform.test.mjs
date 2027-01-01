@@ -1,6 +1,6 @@
 // 把 data/forecast.json 的表反組成官方規格的 API JSON，再轉回來，要和原表一字不差。
 import {boot} from "../scripts/lib/engine.mjs"; import test from "node:test"; import assert from "node:assert/strict"; import fs from "fs";
-import {table3h, tableWeek, findLocation, lastNight} from "../scripts/lib/forecast.mjs";
+import {table3h, tableWeek, findLocation, lastNight, keepEarly} from "../scripts/lib/forecast.mjs";
 import {rain, rainRetry, wind, visibility, stations, nextWord, mm, keepRecent, windGaps} from "../scripts/lib/observe.mjs";
 import {warnNames, coldNames, nextWarn} from "../scripts/lib/warn.mjs"; import {nextKeys, airDays, fetchAir} from "../scripts/lib/openmeteo.mjs"; import {cwaFile, getJson} from "../scripts/lib/util.mjs"; import {staleParts, staleAt} from "../scripts/lib/stale.mjs"; import {adjust, offdayLate} from "../scripts/lib/tune.mjs"; import {prune, canRecord} from "../scripts/lib/verify.mjs"; import {addDays} from "../scripts/lib/util.mjs";
 const F = JSON.parse(fs.readFileSync(new URL("./fixture-forecast.json", import.meta.url)));
@@ -219,4 +219,17 @@ test("最上面講哪幾天：平常講週末，連假講整段", () => {
 test("12 月還沒補明年的放假日要提醒", () => {
   const X = boot(JSON.parse(fs.readFileSync(new URL("./fixture-screen.json", import.meta.url), "utf8"))), n = (d, O = X.OFFDAY) => offdayLate(O, d).length;
   assert.equal(n("2026-12-27"), 0); assert.equal(n("2027-11-28"), 0); assert.equal(n("2027-12-05", {"2027-12-31": "元旦補假"}), 1); assert.equal(n("2027-12-05", {"2027-12-31": "元旦補假", "2028-02-28": "228"}), 0);
+});
+// 2027-01-01 使用者：下午打開，今天只剩一格。換新預報時要把早上的時段留下來
+test("換版留下今天早上的時段", () => {
+  const h = (d, t, wx, pop) => ({"日期": `日期 ${d}`, "時間": `時間 ${t}`, "天氣狀況": `天氣狀況 ${wx.map(x => "天氣圖示，" + x).join(" ")}`, "降雨機率": `降雨機率 ${pop.join(" ")}`});
+  // 昨天傍晚那份：昨天 18、21 時，今天 0–18 時
+  const a = keepEarly({P: {A: {h: h("12/31 星期四 1/1 星期五", "18:00 19:00", ["陰", "陰", "晴", "晴", "雨", "雨", "多雲", "多雲", "晴"], ["0%", "0%", "0%", "0%", "70%", "70%", "20%", "20%", "-"])}}}, "2027-01-01");
+  assert.deepEqual(a, {day: "2027-01-01", P: {A: {3: ["晴", 0], 6: ["雨", 70], 9: ["雨", 70], 12: ["多雲", 20], 15: ["多雲", 20], 18: ["晴", null]}}});
+  // 早上那份蓋過昨天的；中午再換版時 6 時那格還在
+  const b = keepEarly({early: a, P: {A: {h: h("1/1 星期五", "06:00", ["陰", "陰", "陰", "陰"], ["30%", "30%", "20%", "20%"])}}}, "2027-01-01");
+  const c = keepEarly({early: b, P: {A: {h: h("1/1 星期五", "13:00", ["晴", "晴"], ["0%", "0%"])}}}, "2027-01-01");
+  assert.deepEqual(c.P.A, {3: ["晴", 0], 6: ["陰", 30], 9: ["陰", 30], 12: ["晴", 0], 15: ["晴", 0], 18: ["晴", null]});
+  // 過了半夜：昨天的丟掉
+  assert.deepEqual(keepEarly({early: c, P: {}}, "2027-01-02"), {day: "2027-01-02", P: {}});
 });
