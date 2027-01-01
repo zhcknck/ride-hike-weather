@@ -201,7 +201,7 @@ function goTime(P, iso, st, cells, r){
   for (let s = Math.ceil(lo * 2) / 2; s <= g.t; s += 0.5) { const e = s + g.rt, v = cells.filter(c => c.to > s && c.h < e);
     if (!v.length || v[0].h > s || v[v.length - 1].to < Math.floor(e)) continue;
     const ps = v.map(pct).filter(x => x != null), pop = ps.length ? Math.max(...ps) : null, mm = sum(v), gu = Math.max(0, ...v.map(c => c.g ?? 0));
-    const rain = Math.max(pop == null ? 0 : (pop - 10) * (bike ? 1.5 : 1.1), mm >= 2 ? (bike ? 60 : 35) : mm >= 0.3 ? (bike ? 40 : 20) : 0, 0);
+    const rain = Math.max(pop == null ? 0 : (pop - 10) * (bike ? TUNE.rkBike : 1.1), mm >= 2 ? (bike ? 50 : 35) : mm >= 0.3 ? (bike ? 35 : 20) : 0, 0);
     // 昨晚下過雨、今天乾：扣分說「步道早上還濕，中午後好一點」，這裡就不能叫人一早去
     const wet = s < 12 && r.L.some(([t]) => /步道早上還濕/.test(t)) ? 8 : 0;
     all.push({s, e, pop, mm, est: v.some(c => pct(c) == null), gu, cost: rain + wet + ((bike ? [[20.8, 90], [17.2, 60], [13.9, 40], [10.8, 20], [8, 5]] : [[24.5, 90], [20.8, 60], [17.2, 40], [13.9, 15]]).find(([t]) => gu >= t) || [0, 0])[1]}); }
@@ -225,7 +225,10 @@ function adHtml(P, iso, d, words, sure, go){
   if (bike && !tooLate(P, iso, mode)) { const hw = headwind(P, iso), g = d.gust == null ? 0 : bft(d.gust), wn = iso === t0.iso && warnToday() && /強風/.test(DATA.warn);
     // 平均風小、陣風大時不能寫「風不大」，下面還有「風大握穩把手」
     if (hw) L.push(["風向", wn ? `${hw.b <= 2 ? "平均風小" : `${hw.mix ? "風" : hw.name} ${hw.b} 級`}，但有強風特報，陣風可能到 8 級` : hw.b <= 2 && g >= 6 ? `平均風小，但陣風有 ${g} 級` : hw.b <= 2 && d.wind >= 4 ? `預報風 ${d.wind} 級，順風逆風不明顯` : hw.t, hw.lv >= 2 ? "wn" : ""]); }
-  else if (!bike) { const v = viewOf(P, iso, words, sure); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]); }
+  else if (!bike) { const v = viewOf(P, iso, words, sure); if (v) L.push(["展望", v.t, v.lv === 0 ? "gd" : ""]);
+    // 冷不多扣，改成提醒穿著，和「山上冷」扣分同一條線（2026-12-26 使用者同意）
+    const a = d.amin != null && d.amax != null ? (d.amin + d.amax) / 2 : null;
+    if (a != null && a <= 12 && !tooLate(P, iso, mode)) L.push(["穿著", `${a <= 4 ? "山上很冷，" : "山上冷，"}要帶保暖層和防風外套${a <= 8 ? "、手套" : ""}`, a <= 4 ? "wn" : ""]); }
   if (go) L.push(["幾點", go, ""]);
   const g = lastGo(P, iso, mode);
   if (g) L.push(["出發", g.late ? `今天已過最晚出發時間 ${g.hm}，現在出發會摸黑${bike ? "騎回來" : "下山"}` : g.txt, g.late ? "bd" : ""]);
@@ -429,7 +432,7 @@ function obsDay(P, D){
 // 降雨機率查不到（一週預報第四天起）時用它判斷當時算不算「說會下／說不會下」
 function hitRow(P, D, x, o){
     const [s, pop, pg, rk] = x, wet = o.rain >= 0.5, bike = isBikeP(P);
-    const call = pop != null ? (pop >= 50 ? 1 : pop <= 20 ? 0 : null) : rk == null ? null : rk >= (bike ? 40 : 20) ? 1 : rk <= (bike ? 20 : 5) ? 0 : null;
+    const call = pop != null ? (pop >= 50 ? 1 : pop <= 20 ? 0 : null) : rk == null ? null : rk >= (bike ? 35 : 20) ? 1 : rk <= (bike ? 20 : 5) ? 0 : null;
     const rHit = call == null ? null : call ? wet : !wet;
     const gHit = pg == null || o.gust == null ? null : Math.abs(pg - o.gust) <= 1;
     const good = !wet && (o.gust == null || o.gust < (bike ? 6 : 7)), sHit = s >= 70 ? good : s < 50 ? !good : null;
@@ -512,12 +515,12 @@ function score(P, iso, mode){
     const [oa, oz] = OUT[mode], os = omSpan(P, iso, oa, oz), m = os ? os.mm : null, nadd = (t, p, s, r) => add(t, Math.round(p * TUNE.nopScale), s, r);
     const brief = d.rainTxt && /短暫|局部|午後/.test(d.wx || ""), sunny = !d.rainTxt && /晴/.test(d.wx || ""), W = (x, y) => bike ? x : y, hr = `出門時段（${oa}–${oz} 時）`;
     // 說法只有三級，跟扣分一一對應：可能下雨／可能有短暫雨／可能有零星雨
-    if (m == null) { if (d.rainTxt) nadd(`降雨機率查不到，預報「${wxOf(d)}」`, brief ? W(40, 20) : W(60, 35), brief ? "可能有短暫雨" : "可能下雨", 1);
-      else nadd(bike ? "降雨機率查不到，無法確認路面" : "降雨機率查不到", W(35, 10), "降雨查不到", 1); }
-    else if (m >= 2) nadd(`降雨機率查不到，模式估${hr}雨 ${m} mm${d.rainTxt ? `，預報「${wxOf(d)}」` : ""}`, W(60, 35), "可能下雨", 1);
-    else if (m >= 0.3) nadd(`降雨機率查不到，模式估${hr}零星雨 ${m} mm${d.rainTxt ? `，預報「${wxOf(d)}」` : ""}`, W(40, 20), "可能有短暫雨", 1);
-    else if (d.rainTxt) nadd(`降雨機率查不到，預報「${wxOf(d)}」，但模式估${hr}幾乎沒雨（雨多半在晚上或半夜）`, brief ? W(25, 10) : W(30, 15), "可能有零星雨", 1);
-    else nadd(`降雨機率查不到，模式估${hr}幾乎沒雨${sunny ? `，預報「${d.wx}」` : ""}`, W(sunny ? 10 : 20, sunny ? 0 : 5), "沒降雨機率", 1);
+    if (m == null) { if (d.rainTxt) nadd(`降雨機率查不到，預報「${wxOf(d)}」`, brief ? W(35, 20) : W(50, 35), brief ? "可能有短暫雨" : "可能下雨", 1);
+      else nadd(bike ? "降雨機率查不到，無法確認路面" : "降雨機率查不到", W(30, 10), "降雨查不到", 1); }
+    else if (m >= 2) nadd(`降雨機率查不到，模式估${hr}雨 ${m} mm${d.rainTxt ? `，預報「${wxOf(d)}」` : ""}`, W(50, 35), "可能下雨", 1);
+    else if (m >= 0.3) nadd(`降雨機率查不到，模式估${hr}零星雨 ${m} mm${d.rainTxt ? `，預報「${wxOf(d)}」` : ""}`, W(35, 20), "可能有短暫雨", 1);
+    else if (d.rainTxt) nadd(`降雨機率查不到，預報「${wxOf(d)}」，但模式估${hr}幾乎沒雨（雨多半在晚上或半夜）`, brief ? W(25, 10) : W(25, 15), "可能有零星雨", 1);
+    else nadd(`降雨機率查不到，模式估${hr}幾乎沒雨${sunny ? `，預報「${d.wx}」` : ""}`, W(sunny ? 5 : 15, sunny ? 0 : 5), "沒降雨機率", 1);
     cap = Math.min(cap, 84);
   }
   const os = omSpan(P, iso, useW ? st.a : null, useW ? st.z : null), osD = omSpan(P, iso, ...OUT[mode]);
@@ -525,15 +528,15 @@ function score(P, iso, mode){
   // 今天：附近氣象站實測陣風比模式大，就用實測
   const wo = iso === tp(nowMs()).iso ? wdNow(P) : null;
   if (wo && wo.g != null && wo.g >= 1 && BFT[wo.g - 1] > (d.gust ?? 0)) { d.gust = BFT[wo.g - 1]; d.gObs = `${wo.name} ${wo.at} 實測`; }
-  if (osD && osD.mm >= 10) add(`白天雨量約 ${osD.mm} mm，雨不小`, bike ? 20 : 10, `雨量 ${osD.mm} mm`, 1);
+  if (osD && osD.mm >= 10) add(`白天雨量約 ${osD.mm} mm，雨不小`, bike ? 15 : 10, `雨量 ${osD.mm} mm`, 1);
   if (bike) {
     const today = iso === tp(nowMs()).iso;
     const nm = omNight(P, iso);
-    if (today && nowWet(P)) { const sw = stNow(P), cw = camOf(P); add(sw && sw.wet ? "雨量站剛有雨，路面濕" : `鏡頭 ${cw ? cw.name + " " + cw.at : ""} 看到路面濕`, 25, "路面濕"); }
+    if (today && nowWet(P)) { const sw = stNow(P), cw = camOf(P); add(sw && sw.wet ? "雨量站剛有雨，路面濕" : `鏡頭 ${cw ? cw.name + " " + cw.at : ""} 看到路面濕`, 15, "路面濕"); }
     else if (prevWet(P, iso)) {
       // 白天乾（降雨 ≤20%、模式幾乎沒雨），路面中午前會乾，扣輕一點；今天過了 10 點（爬山過中午）就不扣（2026-12-24 使用者同意）
       const dries = (d.pop ?? (d.mm != null && d.mm < 0.3 ? 0 : 99)) <= 20 && !(d.mm >= 0.3);
-      add(`前一晚${d.popPrevN != null && d.popPrevN >= 50 ? `降雨 ${d.popPrevN}%` : `雨量約 ${nm} mm`}，${dries ? "早上路面濕，10 點後大致會乾" : "路面濕"}`, dries ? (today && tp(nowMs()).h >= 10 ? 0 : 15) : 25, dries ? "早上路濕" : "前晚雨，路濕");
+      add(`前一晚${d.popPrevN != null && d.popPrevN >= 50 ? `降雨 ${d.popPrevN}%` : `雨量約 ${nm} mm`}，${dries ? "早上路面濕，10 點後大致會乾" : "路面濕"}`, dries ? (today && tp(nowMs()).h >= 10 ? 0 : 8) : 15, dries ? "早上路濕" : "前晚雨，路濕");
     }
     windPen(P, iso, d, add, [[7, 90], [6, 60], [5, 40], [4, 15], [3, 5]], [[20.8, 90], [17.2, 60], [13.9, 40], [10.8, 20], [8, 5]]);
     if (P.kind === "up" && d.amin != null) add(`下坡體感 ${d.amin}°C`, d.amin <= 6 ? 40 : d.amin <= 10 ? 15 : 0, `體感 ${d.amin}°`);
@@ -554,7 +557,7 @@ function score(P, iso, mode){
     // 結冰看氣溫不看體感：換算後山上最低氣溫 ≤ 1°C 且有雨或濕（或預報寫霜、冰、霰、雪）才算可能結冰
     const wetD = d.rainTxt || (d.pop ?? 0) >= 30 || (d.mm ?? 0) >= 0.3 || (d.popPrevN ?? 0) >= 50 || L.some(x => x[3] && x[1] >= 15), ice = /霜|冰|霰|雪/.test(d.wx || "") || (d.min != null && d.min <= 1 && wetD);
     if (ice) add(`氣溫 ${d.min ?? "–"}°C${/霜|冰|霰|雪/.test(d.wx || "") ? `，預報「${d.wx}」` : "，又有雨或濕"}，山上可能結冰`, 45, "可能結冰");
-    else if (d.amin != null && d.amax != null) { const a = (d.amin + d.amax) / 2; add(`體感平均 ${Math.round(a)}°C${a <= 4 ? "，山上很冷、風寒" : ""}`, a <= 4 ? 30 : a <= 8 ? 25 : a <= 12 ? 10 : 0, `體感 ${Math.round(a)}°`); }
+    else if (d.amin != null && d.amax != null) { const a = (d.amin + d.amax) / 2; add(`體感平均 ${Math.round(a)}°C${a <= 4 ? "，山上很冷、風寒" : ""}`, a <= 12 ? 10 : 0, `體感 ${Math.round(a)}°`); }
     fogPen(P, iso, d, add, false);
   }
   // 氣象署今天的陸上強風特報：河濱空曠、騎車怕側風，扣比爬山重；爬山只扣高山
@@ -614,9 +617,9 @@ function airOf(iso){
 }
 function tags(P, r, mode, iso){
   const d = r.d, T = [], bike = mode === "bike", hw = bike && iso ? headwind(P, iso) : null;
-  if (d.amin != null && d.amin <= (P.kind === "river" ? 12 : 10)) T.push(d.amin <= 8 ? "保暖層＋手套" : "防風外套");
+  if (d.amin != null && d.amin <= (P.kind === "river" ? 12 : 10) && !(!bike && d.amax != null && (d.amin + d.amax) / 2 <= 12)) T.push(d.amin <= 8 ? "保暖層＋手套" : "防風外套");
   if ((d.wind != null && d.wind >= 4) || (d.gust != null && d.gust >= (bike ? 10.8 : 13.9))) T.push(bike ? (P.kind === "coast" ? "海邊側風強，靠右放慢、別騎太靠外側" : P.gate ? (hw ? (hw.back ? "關渡河口風大，回程逆風，留體力" : "關渡河口風大，河堤上放慢、握穩把手") : "關渡河口風大，回程可能逆風，留體力") : P.kind === "river" ? "陣風大，河堤上放慢、握穩把手" : "陣風大，下坡減速握穩把手") : "稜線風大，帽子綁好");
-  if (bike && (d.rainTxt || (d.pop || 0) >= 30 || r.L.some(([t]) => /路面濕/.test(t)))) T.push("後輪磨平：濕路早煞車、別壓彎");
+  if (bike && (d.rainTxt || (d.pop || 0) >= 30 || r.L.some(([t]) => /路面濕/.test(t)))) T.push("濕路早煞車、別壓彎");
   if (d.pop != null && d.pop >= 30) T.push("帶雨衣");
   if (!bike && (d.rainTxt || (d.popPrevN || 0) >= 50)) T.push("防滑鞋，石階小心");
   if (d.popN != null && d.popN >= 70) T.push("晚上雨大，早點結束");
@@ -971,7 +974,7 @@ function render(){
   // 其他路線：點了就加進表格最後一列
   const chip = (m, p) => `<button type="button" data-m="${m}" data-id="${p.id}" aria-pressed="${m === mode && p.id === P.id}">${esc(p.other ? p.name : shortN(p))}</button>`, group = (t, m, L) => L.length ? `<span class="gh">${esc(t)}</span>${L.map(p => chip(m, p)).join("")}` : "";
   $("chips").innerHTML = group("騎車", "bike", PLACES.bike) + [...new Set(mainOf("hike").map(p => p.grp))].map(g => group("爬山・" + (g || "其他"), "hike", mainOf("hike").filter(p => p.grp === g))).join("") + group("爬山・新北", "hike", PLACES.hike.filter(p => p.other));
-  $("place").textContent = P.desc; $("tire").hidden = mode !== "bike";
+  $("place").textContent = P.desc;
   $("vf").textContent = verifyText(); renderFb();
   // 週末預報（週三到週五看到的）準不準
   const wr = wkRows(35, 2, 4), vw = $("vfw"), wkN = new Set(wr.map(r => r.D)).size;

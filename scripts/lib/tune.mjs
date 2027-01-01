@@ -1,7 +1,7 @@
 // 每週調整規則。原頁面只寫「偏差明確才小幅調」，沒寫門檻；門檻在這裡定死，要改就改這張表。
 const r1 = v => Math.round(v * 10) / 10;
 export const RULE = {step: 0.1, minDays: 3, minN: 20, minCalls: 8, wetButDry: 0.6, dryButWet: 0.4, gust: 1,
-  range: {rkBike: [1.3, 1.7], rkHike: [0.9, 1.3], nopScale: [0.8, 1.2], gScale: [0.8, 1.2]}};
+  range: {rkBike: [1.0, 1.4], rkHike: [0.9, 1.3], nopScale: [0.8, 1.2], gScale: [0.8, 1.2]}};
 const NAME = {rkBike: "騎車降雨每 1% 扣分", rkHike: "爬山降雨每 1% 扣分", nopScale: "查不到降雨機率時的倍數", gScale: "陣風扣分倍數"};
 // 說會下卻常沒下 → 扣太重（-1）；說不會下卻常下 → 扣太輕（+1）；兩邊都偏就不動
 function rainDir(s){

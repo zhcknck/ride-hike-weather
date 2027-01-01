@@ -40,12 +40,15 @@ test("觀測特殊碼", () => {
   assert.deepEqual([null, 0, 0.1, 0.7].map(nextWord), [null, "不會下", "可能下", "會下"]);
 });
 test("每週調整", () => {
-  const T = {rkBike: 1.5, rkHike: 1.1, nopScale: 1, gScale: 1, note: ""}, z = {dry: 0, dryButWet: 0, wet: 0, wetButDry: 0}, S = o => ({weekends: ["a", "b", "c"], bike: {pop: z}, hike: {pop: z}, nopAll: z, gustAll: {gustN: 0, gustBias: null}, ...o});
+  const T = {rkBike: 1.2, rkHike: 1.1, nopScale: 1, gScale: 1, note: ""}, z = {dry: 0, dryButWet: 0, wet: 0, wetButDry: 0}, S = o => ({weekends: ["a", "b", "c"], bike: {pop: z}, hike: {pop: z}, nopAll: z, gustAll: {gustN: 0, gustBias: null}, ...o});
   assert.deepEqual(adjust(T, S({}), "2026-12-27").changes, []);
   const r = adjust(T, S({nopAll: {dry: 10, dryButWet: 1, wet: 20, wetButDry: 15}, gustAll: {gustN: 30, gustBias: -1.4}}), "2026-12-27");
   assert.equal(r.T.nopScale, 0.9); assert.equal(r.T.gScale, 1.1); assert.match(r.T.note, /1\.0→0\.9/);
   assert.deepEqual(adjust(r.T, S({gustAll: {gustN: 30, gustBias: 2}}), "2027-01-17").changes, []);
   assert.equal(adjust(r.T, S({gustAll: {gustN: 30, gustBias: 2}}), "2027-01-24").T.gScale, 1);
+  // 騎車降雨從 1.2 接著調，一次一小格，不會跳回以前的 1.5
+  const k = (v, p) => adjust({...T, rkBike: v}, S({bike: {pop: {...z, ...p}}}), "2026-12-27").T.rkBike, light = {dry: 20, dryButWet: 10}, heavy = {wet: 20, wetButDry: 15};
+  assert.deepEqual([k(1.2, light), k(1.2, heavy), k(1.4, light), k(1, heavy), k(1.2, {})], [1.3, 1.1, 1.4, 1, 1.2]);
   assert.equal(adjust({...T, gScale: 0.8}, S({gustAll: {gustN: 30, gustBias: 2}}), "2026-12-27").T.gScale, 0.8);
 });
 test("保留天數", () => {
@@ -200,7 +203,7 @@ test("換新預報時留下昨晚的雨", () => {
 test("陽明山上山：逐三小時的降雨也取士林和陽明山較高的", () => {
   const at = Date.parse("2026-12-22T07:00:00+08:00"), run = (hill, town) => { const D = structuredClone(F);
     for (const [id, v] of [["E028", hill], ["6301100", town]]) for (const t of [D.P[id].h, D.P[id].w]) t["降雨機率"] = t["降雨機率"].replace(/\d+%/g, v + "%");
-    const X = boot({DATA: D, MM: null, NOW: null, TUNE: {rkBike: 1.5, rkHike: 1.1, nopScale: 1, gScale: 1}, VERIFY: {p: {}, o: {}, w: {}}}, at), one = (m, k) => X.score(X.PLACES[m].find(p => p.id === k), "2026-12-23", m).d.pop;
+    const X = boot({DATA: D, MM: null, NOW: null, TUNE: {rkBike: 1.2, rkHike: 1.1, nopScale: 1, gScale: 1}, VERIFY: {p: {}, o: {}, w: {}}}, at), one = (m, k) => X.score(X.PLACES[m].find(p => p.id === k), "2026-12-23", m).d.pop;
     return [one("bike", "up"), one("hike", "qx")]; };
   assert.deepEqual(run(10, 90), [90, 10]); assert.deepEqual(run(90, 10), [90, 90]); assert.deepEqual(run(20, 20), [20, 20]); // 七星山只看陽明山，不能跟著變
 });
